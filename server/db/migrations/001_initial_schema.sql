@@ -1,7 +1,11 @@
 CREATE TABLE public.users (
   id SERIAL PRIMARY KEY,
-  supabase_uid UUID NOT NULL UNIQUE,
   username VARCHAR(50) NOT NULL UNIQUE,
+  email TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  email_verified_at TIMESTAMPTZ,
+  failed_login_count INTEGER NOT NULL DEFAULT 0 CHECK (failed_login_count >= 0),
+  locked_until TIMESTAMPTZ,
   role TEXT NOT NULL DEFAULT 'player',
   gems INTEGER NOT NULL DEFAULT 1000 CHECK (gems >= 0),
   level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
@@ -16,7 +20,9 @@ CREATE TABLE public.users (
   shards INTEGER NOT NULL DEFAULT 0 CHECK (shards >= 0),
   last_reset_date DATE,
   streak_shield INTEGER NOT NULL DEFAULT 0 CHECK (streak_shield >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT users_email_key UNIQUE (email)
 );
 
 CREATE TABLE public.habits (
@@ -78,30 +84,28 @@ CREATE INDEX limited_banners_active_start_idx
   ON public.limited_banners (start_date)
   WHERE is_active = TRUE;
 
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.habits ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.inventory ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.gacha_history ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.daily_activity ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.limited_banners ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.auth_sessions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  refresh_token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  replaced_by_hash TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
-GRANT USAGE ON SCHEMA public TO authenticated;
-GRANT SELECT ON public.users, public.inventory TO authenticated;
+CREATE INDEX auth_sessions_user_active_idx
+  ON public.auth_sessions (user_id)
+  WHERE revoked_at IS NULL;
 
-CREATE POLICY users_read_own_profile
-  ON public.users
-  FOR SELECT
-  TO authenticated
-  USING (supabase_uid = (SELECT auth.uid()));
+CREATE TABLE public.password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
-CREATE POLICY inventory_read_own_items
-  ON public.inventory
-  FOR SELECT
-  TO authenticated
-  USING (
-    user_id = (
-      SELECT id
-      FROM public.users
-      WHERE supabase_uid = (SELECT auth.uid())
-    )
-  );
+CREATE INDEX password_reset_tokens_user_idx
+  ON public.password_reset_tokens (user_id);

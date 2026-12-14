@@ -1,17 +1,10 @@
-const fs = require("fs");
-const path = require("path");
-const { Pool } = require("pg");
-
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required to run migrations.");
-}
+const fs = require("fs");
+const path = require("path");
+const { createPool } = require("./pool");
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-});
+const pool = createPool();
 
 async function migrate() {
   const client = await pool.connect();
@@ -23,12 +16,6 @@ async function migrate() {
         applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
     `);
-    await client.query(
-      "ALTER TABLE public.schema_migrations ENABLE ROW LEVEL SECURITY",
-    );
-    await client.query(
-      "REVOKE ALL ON TABLE public.schema_migrations FROM PUBLIC, anon, authenticated",
-    );
 
     const migrationDirectory = path.join(__dirname, "migrations");
     const migrationFiles = fs
