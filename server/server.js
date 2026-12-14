@@ -66,12 +66,42 @@ app.use((req, res, next) => {
   try {
     if (origin && requestHosts.includes(new URL(origin).host)) return next();
   } catch {
-    // Let the CORS middleware reject malformed or untrusted origins.
+    return res.status(403).json({ error: "Origin tidak diizinkan." });
+  }
+
+  // Disallow disallowed origins explicitly (403) instead of forwarding an Error (500).
+  if (origin) {
+    // Reuse the CORS origin policy to decide allow/deny and respond 403 on deny.
+    corsOptions.origin(origin, (err, allowed) => {
+      if (err || allowed !== true) {
+        return res.status(403).json({ error: "Origin tidak diizinkan." });
+      }
+      return corsMiddleware(req, res, next);
+    });
+    return;
   }
 
   corsMiddleware(req, res, next);
 });
 app.use(express.json());
+
+// CSRF defense-in-depth for cookie-authenticated state-changing requests:
+// require Origin (or Referer) to match APP_ORIGIN / allowed origins when present.
+const ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+  process.env.APP_ORIGIN,
+].filter(Boolean);
+app.use((req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    return next();
+  }
+  const origin = req.get("Origin");
+  if (!origin) return next(); // non-browser clients; cookies won't be sent cross-site anyway
+  if (ALLOWED_ORIGINS.includes(origin)) return next();
+  return res.status(403).json({ error: "Origin tidak diizinkan." });
+});
 
 // ==========================================
 // DATABASE & AUTH CONFIGURATION
