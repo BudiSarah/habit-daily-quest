@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../supabaseClient";
+import { authFetch } from "../api";
 
 export default function ResetPasswordPage({ onSuccess }) {
   const [password, setPassword] = useState("");
@@ -7,22 +7,13 @@ export default function ResetPasswordPage({ onSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
+  const [token, setToken] = useState(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setSessionReady(true);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setSessionReady(true);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("token");
+    setToken(t);
+    if (!t) setError("Link reset tidak valid atau hilang.");
   }, []);
 
   const passwordRequirements = {
@@ -52,13 +43,17 @@ export default function ResetPasswordPage({ onSuccess }) {
     }
 
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      const data = await authFetch("/api/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ token, newPassword: password }),
+      });
 
-      setSuccess(true);
-      setTimeout(() => {
-        if (onSuccess) onSuccess();
-      }, 2000);
+      if (data) {
+        setSuccess(true);
+        setTimeout(() => {
+          if (onSuccess) onSuccess();
+        }, 2000);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,9 +74,9 @@ export default function ResetPasswordPage({ onSuccess }) {
           </p>
         </div>
 
-        {!sessionReady ? (
+        {!token ? (
           <p className="text-sm text-center text-gray-600">
-            Verifying reset password link...
+            Link reset tidak valid. Silakan kirim ulang permintaan reset password.
           </p>
         ) : success ? (
           <div className="text-center">

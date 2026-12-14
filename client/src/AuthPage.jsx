@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "./supabaseClient";
+import { authFetch } from "./api";
 
 export default function AuthPage({ onLogin, apiUrl }) {
   // 1. Ambil apiUrl dari props
@@ -18,38 +18,25 @@ export default function AuthPage({ onLogin, apiUrl }) {
     try {
       if (isLogin) {
         // ==========================================
-        // LOGIN (Tetap langsung lewat frontend client)
+        // LOGIN (lewat API backend, cookie http-only)
         // ==========================================
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        onLogin(data.session);
-      } else {
-        // ==========================================
-        // REGISTER (DIUBAH: Menembak API Backend)
-        // ==========================================
-        const response = await fetch(`${apiUrl}/api/auth/register`, {
+        const data = await authFetch(`${apiUrl}/api/auth/login`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          body: JSON.stringify({ identifier: email, password }),
+        });
+        onLogin(data.user);
+      } else {
+        // REGISTER (lewat API backend)
+        const data = await authFetch(`${apiUrl}/api/auth/register`, {
+          method: "POST",
           body: JSON.stringify({ email, password, username }),
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Registrasi gagal dilakukan.");
-        }
-
-        // Jika di Supabase kamu mematikan fitur "Confirm Email", backend akan langsung melempar session
-        if (data.session) {
-          onLogin(data.session);
+        if (data.user) {
+          onLogin(data.user);
         } else {
-          setError("Registrasi sukses! Cek email kamu untuk konfirmasi akun.");
-          setIsLogin(true); // Pindahkan ke halaman login otomatis
+          setError("Registrasi sukses! Silakan login.");
+          setIsLogin(true);
         }
       }
     } catch (err) {

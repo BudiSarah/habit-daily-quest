@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { supabase } from "../supabaseClient";
+import { apiFetch } from "../api";
 
 import LeftArrowIcon from "../assets/icons/left-arrow.svg?react";
 import RightArrowIcon from "../assets/icons/right-arrow.svg?react";
 
-const LeaderboardSection = ({ onViewPlayer, currentUser, currentUserId }) => {
+const LeaderboardSection = ({ onViewPlayer, currentUser, currentUserId, apiUrl = "" }) => {
   const [tab, setTab] = useState("level"); // 'level' | 'streak'
   const [leaderboard, setLeaderboard] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -39,49 +39,45 @@ const LeaderboardSection = ({ onViewPlayer, currentUser, currentUserId }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, tab, page]);
 
-  // Kalkulasi Peringkat Global User
+  // Kalkulasi Peringkat Global User (diambil dari response leaderboard: myRank)
   useEffect(() => {
     const fetchGlobalRank = async () => {
       if (!currentUser?.level) return;
-
-      const userLevel = currentUser.level || 1;
-      const userExp = currentUser.exp || 0;
-
-      const { count, error } = await supabase
-        .from("users")
-        .select("*", { count: "exact", head: true })
-        .or(
-          `level.gt.${userLevel},and(level.eq.${userLevel},exp.gt.${userExp})`,
+      try {
+        const { data } = await apiFetch(
+          `${apiUrl}/api/leaderboard/level?limit=1`,
         );
-
-      if (!error && count !== null) {
-        setMyRank(`#${count + 1}`);
-      } else {
+        if (data && typeof data.myRank === "number") {
+          setMyRank(`#${data.myRank}`);
+        } else {
+          setMyRank("N/A");
+        }
+      } catch (err) {
         setMyRank("N/A");
       }
     };
 
     fetchGlobalRank();
-  }, [currentUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, currentUser?.level, currentUser?.exp]);
 
   const searchPlayers = async (query) => {
     setLoading(true);
     try {
       const isNumeric = /^\d+$/.test(query.trim());
-      const { data, error } = isNumeric
-        ? await supabase
-            .from("users")
-            .select("id, username, level, exp, last_login")
-            .eq("id", query.trim())
-        : await supabase
-            .from("users")
-            .select("id, username, level, exp, last_login")
-            .ilike("username", `%${query.trim()}%`)
-            .limit(ITEMS_PER_PAGE);
-
-      if (error) throw error;
-      setLeaderboard(data || []);
-      setHasNextPage(false);
+      // Search by username (or id) via the leaderboard search endpoint.
+      const params = new URLSearchParams({ search: query.trim(), limit: String(ITEMS_PER_PAGE) });
+      if (isNumeric) params.set("search", query.trim());
+      const { data } = await apiFetch(`${apiUrl}/api/leaderboard/${tab}?${params.toString()}`);
+      if (data) {
+        setLeaderboard(data.leaderboard || []);
+        setHasNextPage(false);
+        if (tab === "level" && typeof data.myRank === "number") setMyRank(`#${data.myRank}`);
+        if (tab === "streak" && typeof data.myRank === "number") {
+          setMyStreakRank(`#${data.myRank}`);
+          setMyMaxStreak(data.myMaxStreak || 0);
+        }
+      }
     } catch (err) {
       console.error("Error searching players:", err.message);
     } finally {
@@ -91,54 +87,24 @@ const LeaderboardSection = ({ onViewPlayer, currentUser, currentUserId }) => {
 
   const fetchLeaderboard = async () => {
     setLoading(true);
-    const from = (page - 1) * ITEMS_PER_PAGE;
-    const to = from + ITEMS_PER_PAGE - 1;
 
     try {
-      if (tab === "level") {
-        const { data, error } = await supabase
-          .from("users")
-          .select("id, username, level, exp, last_login")
-          .order("level", { ascending: false })
-          .order("exp", { ascending: false })
-          .range(from, to + 1);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(ITEMS_PER_PAGE),
+      });
+      const { data } = await apiFetch(`${apiUrl}/api/leaderboard/${tab}?${params.toString()}`);
 
-        if (error) throw error;
-
-        const hasMore = data.length > ITEMS_PER_PAGE;
-        setLeaderboard(hasMore ? data.slice(0, ITEMS_PER_PAGE) : data);
-        setHasNextPage(hasMore);
-      } else {
-        const { data, error } = await supabase
-          .from("users")
-          .select("id, username, level, last_login, habits(streak)");
-
-        if (error) throw error;
-
-        const processed = (data || []).map((user) => {
-          const maxStreak =
-            user.habits && user.habits.length > 0
-              ? Math.max(...user.habits.map((h) => h.streak || 0))
-              : 0;
-          return { ...user, max_streak: maxStreak };
-        });
-
-        processed.sort(
-          (a, b) => b.max_streak - a.max_streak || b.level - a.level,
-        );
-
-        const myIndex = processed.findIndex((p) => p.id === currentUserId);
-        if (myIndex !== -1) {
-          setMyStreakRank(`#${myIndex + 1}`);
-          setMyMaxStreak(processed[myIndex].max_streak);
-        } else {
-          setMyStreakRank("N/A");
-          setMyMaxStreak(0);
+      if (data) {
+        setLeaderboard(data.leaderboard || []);
+        setHasNextPage(!!data.hasNextPage);
+        if (typeof data.myRank === "number") {
+          if (tab === "level") setMyRank(`#${data.myRank}`);
+          else {
+            setMyStreakRank(`#${data.myRank}`);
+            setMyMaxStreak(data.myMaxStreak || 0);
+          }
         }
-
-        const hasMore = processed.length > to + 1;
-        setLeaderboard(processed.slice(from, to + 1));
-        setHasNextPage(hasMore);
       }
     } catch (err) {
       console.error("Error loading leaderboard:", err.message);

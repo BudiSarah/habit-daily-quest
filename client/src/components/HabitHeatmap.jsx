@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { ActivityCalendar } from "react-activity-calendar";
-import { supabase } from "../supabaseClient";
 
 const formatDateKey = (date) => {
   const y = date.getFullYear();
@@ -21,22 +20,15 @@ const HabitHeatmap = ({ apiUrl = "", refreshTrigger }) => {
     const fetchActivity = async () => {
       try {
         setLoading(true);
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        const token = session?.access_token;
-        if (!token) return;
-
         const response = await fetch(`${apiUrl}/api/activity-history`, {
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: "include",
         });
 
         if (response.ok) {
           const result = await response.json();
           setRawApiData(result);
+        } else if (response.status === 401) {
+          setRawApiData([]);
         }
       } catch (err) {
         console.error("Failed to load activity calendar:", err);

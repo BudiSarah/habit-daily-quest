@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "../supabaseClient";
+import { authFetch } from "../api";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,16 +30,12 @@ export default function ForgotPasswordPage({ onSwitchToLogin }) {
     }
 
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        email.trim(),
-        {
-          redirectTo: `${window.location.origin}/`,
-        },
-      );
+      const data = await authFetch("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim() }),
+      });
 
-      if (error) throw error;
-
-      setSuccess(true);
+      if (data) setSuccess(true);
     } catch (err) {
       setError(err.message);
     } finally {

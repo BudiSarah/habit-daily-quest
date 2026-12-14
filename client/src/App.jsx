@@ -13,7 +13,8 @@ import LeaderboardSection from "./components/LearderboardSection";
 import HabitHeatmap from "./components/HabitHeatmap";
 import GachaOverlay from "./components/GachaOverlay";
 import { playSound } from "./utils/soundEngine";
-import { supabase } from "./supabaseClient";
+import { useAuth } from "./AuthContext";
+import { authFetch } from "./api";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -142,6 +143,8 @@ function App() {
     inventory: [],
   });
 
+  const { user: authUser, loading: authLoading, login: setAuthUser, logout: authLogout, refreshUser, clearSession } = useAuth();
+
   const [habits, setHabits] = useState([]);
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [gachaResult, setGachaResult] = useState(null);
@@ -150,8 +153,6 @@ function App() {
   const [isRolling, setIsRolling] = useState(false);
   const [currentRollItem, setCurrentRollItem] = useState("???");
   const [showItemIndex, setShowItemIndex] = useState(false);
-  const [session, setSession] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
   const [activityTrigger, setActivityTrigger] = useState(0);
   const [authPage, setAuthPage] = useState(() => {
     if (
@@ -191,37 +192,22 @@ function App() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setAuthLoading(false);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!session) return;
-
+    if (!authUser) return;
     let ignore = false;
     setDataLoading(true);
-    fetch(`${API_URL}/api/dashboard`, {
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-      },
-    })
-      .then((res) => res.json())
+    authFetch(`${API_URL}/api/dashboard`)
       .then((data) => {
         if (ignore) return;
         setUserData(data.user);
         setHabits(data.habits);
       })
-      .catch((err) => console.error("Error:", err))
+      .catch((err) => {
+        if (err.message === "SESSION_EXPIRED") {
+          // Session expired; auth context will clear on next me() refresh.
+          clearSession();
+        }
+        console.error("Error:", err);
+      })
       .finally(() => {
         if (!ignore) setDataLoading(false);
       });
@@ -229,20 +215,17 @@ function App() {
     return () => {
       ignore = true;
     };
-  }, [session?.user?.id]);
+  }, [authUser?.id]);
 
-  const authFetch = (url, options = {}) => {
-    if (!session?.access_token) {
-      return Promise.reject(new Error("Sesi tidak aktif. Silakan login ulang."));
+  const refreshDashboard = useCallback(async () => {
+    try {
+      const data = await authFetch(`${API_URL}/api/dashboard`);
+      setUserData(data.user);
+      setHabits(data.habits);
+    } catch (err) {
+      if (err.message === "SESSION_EXPIRED") clearSession();
     }
-    return fetch(url, {
-      ...options,
-      headers: {
-        ...options.headers,
-        Authorization: `Bearer ${session.access_token}`,
-      },
-    });
-  };
+  }, [clearSession]);
 
   const completeHabit = (habitId) => {
     if (typeof habitId === "string" && habitId.startsWith("temp_")) {
@@ -292,16 +275,10 @@ function App() {
     showSuccess("Quest Complete!", `+${earnedGems} Gems, +${earnedExp} XP`, 3000);
 
     authFetch(`${API_URL}/api/habits/${habitId}/complete`, { method: "POST" })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           showWarning("Error", data.error, 3000);
-          authFetch(`${API_URL}/api/dashboard`)
-            .then((r) => r.json())
-            .then((d) => {
-              setUserData(d.user);
-              setHabits(d.habits);
-            });
+          refreshDashboard();
           return;
         }
         setUserData(data.user);
@@ -314,12 +291,7 @@ function App() {
       })
       .catch(() => {
         showWarning("Error", "Failed to complete quest", 2000);
-        authFetch(`${API_URL}/api/dashboard`)
-          .then((r) => r.json())
-          .then((d) => {
-            setUserData(d.user);
-            setHabits(d.habits);
-          });
+        refreshDashboard();
       });
   };
 
@@ -337,7 +309,6 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ habitIds }),
     })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           showWarning("Error", data.error, 3000);
@@ -379,7 +350,7 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      }).then((res) => res.json());
+      });
 
       let delay = 30;
       const animationPool =
@@ -487,7 +458,6 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newHabitName }),
     })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           alert(data.error);
@@ -512,7 +482,6 @@ function App() {
     });
 
     authFetch(`${API_URL}/api/habits/${habitId}`, { method: "DELETE" })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           alert(data.error);
@@ -560,7 +529,6 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ itemId }),
     })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           alert(data.error);
@@ -597,7 +565,6 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ itemId }),
     })
-      .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           alert(data.error);
@@ -732,7 +699,7 @@ function App() {
     );
   }
 
-  if (!session) {
+  if (!authUser) {
     if (authPage === "forgot-password") {
       return (
         <ForgotPasswordPage onSwitchToLogin={() => setAuthPage("login")} />
@@ -742,7 +709,7 @@ function App() {
     if (authPage === "register") {
       return (
         <RegisterPage
-          onLogin={(session) => setSession(session)}
+          onLogin={setAuthUser}
           apiUrl={API_URL}
           onSwitchToLogin={() => setAuthPage("login")}
         />
@@ -751,7 +718,7 @@ function App() {
 
     return (
       <LoginPage
-        onLogin={(session) => setSession(session)}
+        onLogin={setAuthUser}
         apiUrl={API_URL}
         onSwitchToRegister={() => setAuthPage("register")}
         onSwitchToForgotPassword={() => setAuthPage("forgot-password")}
@@ -771,46 +738,12 @@ function App() {
   };
 
   const handleViewPlayer = async (playerId) => {
-    const { data, error } = await supabase
-      .from("users")
-      .select(
-        "id, username, level, exp, created_at, last_login, equipped_theme, equipped_border, equipped_font",
-      )
-      .eq("id", playerId)
-      .single();
-    if (error || !data) return;
-
-    const [
-      { data: activityData },
-      { data: inventoryData },
-      { count: totalPulls },
-    ] = await Promise.all([
-      supabase
-        .from("daily_activity")
-        .select("completed_count")
-        .eq("user_id", playerId),
-      supabase.from("inventory").select("item_id").eq("user_id", playerId),
-      supabase
-        .from("gacha_history")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", playerId),
-    ]);
-
-    const totalQuestsCompleted = (activityData || []).reduce(
-      (sum, row) => sum + (row.completed_count || 0),
-      0,
-    );
-    const activeDays = (activityData || []).filter(
-      (row) => row.completed_count > 0,
-    ).length;
-
-    setViewingPlayer({
-      ...data,
-      totalQuestsCompleted,
-      activeDays,
-      cosmeticsCount: (inventoryData || []).length,
-      totalPulls: totalPulls || 0,
-    });
+    try {
+      const data = await authFetch(`${API_URL}/api/players/${playerId}/profile`);
+      setViewingPlayer(data.player);
+    } catch (err) {
+      console.error("Error viewing player:", err);
+    }
   };
 
   const closeViewingPlayer = () => setViewingPlayer(null);
@@ -1034,7 +967,7 @@ function App() {
                         type="button"
                         onClick={() => {
                           setMenuOpen(false);
-                          supabase.auth.signOut();
+                          authLogout();
                         }}
                         className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-[#7ad950]/20 transition-colors flex items-center gap-2 cursor-pointer"
                       >
@@ -1181,6 +1114,7 @@ function App() {
                 onViewPlayer={handleViewPlayer}
                 currentUser={userData}
                 currentUserId={userData.id}
+                apiUrl={API_URL}
               />
             )}
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "../supabaseClient";
+import { authFetch } from "../api";
 
 export default function LoginPage({
   onLogin,
@@ -20,26 +20,14 @@ export default function LoginPage({
     setError("");
 
     try {
-      const res = await fetch(`${apiUrl}/api/auth/login`, {
+      const data = await authFetch(`${apiUrl}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
-      const data = await res.json();
 
-      if (!res.ok || !data.session) {
-        throw new Error("Email/Username or password is incorrect.");
-      }
-
-      // Sync Supabase client session so token refresh and persistence still work
-      await supabase.auth.setSession({
-        access_token: data.session.access_token,
-        refresh_token: data.session.refresh_token,
-      });
-
-      onLogin(data.session);
+      onLogin(data.user);
     } catch (err) {
-      setError(err.message);
+      setError(err.message === "SESSION_EXPIRED" ? "Sesi tidak valid." : err.message);
     } finally {
       setLoading(false);
     }

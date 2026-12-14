@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "../supabaseClient";
+import { authFetch } from "../api";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -102,28 +102,13 @@ export default function RegisterPage({ onLogin, apiUrl, onSwitchToLogin }) {
     }
 
     try {
-      const response = await fetch(`${apiUrl}/api/auth/register`, {
+      const data = await authFetch(`${apiUrl}/api/auth/register`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({ email, password, username }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        // Fallback kalau race condition (username diambil orang lain pas mau submit)
-        if (data.error === "Username sudah dipakai!") {
-          setUsernameStatus("taken");
-          setLoading(false);
-          return;
-        }
-        throw new Error(data.error || "Registrasi gagal dilakukan.");
-      }
-
-      if (data.session) {
-        onLogin(data.session);
+      if (data.user) {
+        onLogin(data.user);
       } else {
         setSuccess(true);
         setError("");
@@ -133,6 +118,11 @@ export default function RegisterPage({ onLogin, apiUrl, onSwitchToLogin }) {
         setTimeout(() => onSwitchToLogin(), 2000);
       }
     } catch (err) {
+      if (err.status === 409 && err.data && /Username sudah dipakai/i.test(err.data.error)) {
+        setUsernameStatus("taken");
+        setLoading(false);
+        return;
+      }
       setError(err.message);
     } finally {
       setLoading(false);
