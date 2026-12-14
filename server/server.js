@@ -2,22 +2,11 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") }
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
+const cookieParser = require("cookie-parser");
+const { sanitizeUser } = require("./auth/sanitize");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const positiveIntegerFromEnv = (name, fallback) => {
-  const value = Number(process.env[name]);
-  return Number.isSafeInteger(value) && value > 0 ? value : fallback;
-};
-
-// ==========================================
-// HELPER: SANITIZE USER DATA (Sembunyikan sensitive field)
-// ==========================================
-const sanitizeUser = (user) => {
-  if (!user) return user;
-  const { supabase_uid, ...safeUser } = user;
-  return safeUser;
-};
 
 // ==========================================
 // RATE LIMITING CONFIGURATION
@@ -29,42 +18,6 @@ const gachaLimiter = rateLimit({
   legacyHeaders: false,
   handler: (req, res) => {
     res.status(429).json({ error: "Terlalu banyak pull, coba lagi nanti" });
-  },
-});
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      error: "Terlalu banyak percobaan login, coba lagi nanti",
-    });
-  },
-});
-
-const registerLimiter = rateLimit({
-  windowMs: positiveIntegerFromEnv("REGISTER_RATE_LIMIT_WINDOW_MS", 60 * 60 * 1000),
-  max: positiveIntegerFromEnv("REGISTER_RATE_LIMIT_MAX", 3),
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      error: "Terlalu banyak percobaan register, coba lagi nanti",
-    });
-  },
-});
-
-const checkUsernameLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      error: "Terlalu banyak percobaan, coba lagi nanti.",
-    });
   },
 });
 
@@ -143,47 +96,12 @@ pool.connect((err, client, release) => {
 });
 
 // ==========================================
-// AUTHENTICATION MIDDLEWARE
+// AUTHENTICATION MIDDLEWARE (cookie + JWT)
 // ==========================================
-const authenticateUser = async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res
-        .status(401)
-        .json({ error: "Akses ditolak. Token tidak ditemukan." });
-    }
+const { authenticateUser } = require("./auth/middleware");
+const authRoutes = require("./routes/auth");
 
-    const token = authHeader.split(" ")[1];
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser(token);
-
-    if (error || !user) {
-      return res
-        .status(401)
-        .json({ error: "Sesi kedaluwarsa atau token tidak valid." });
-    }
-
-    const dbUser = await pool.query(
-      "SELECT id FROM users WHERE supabase_uid = $1",
-      [user.id],
-    );
-
-    if (dbUser.rows.length === 0) {
-      return res
-        .status(404)
-        .json({ error: "Profil pemain tidak ditemukan di database game." });
-    }
-
-    req.userId = dbUser.rows[0].id;
-    next();
-  } catch (err) {
-    console.error("Auth Middleware Error:", err.message);
-    res.status(500).json({ error: "Sistem otentikasi internal error." });
-  }
-};
+app.use(cookieParser());
 
 // ==========================================
 // LIMITED BANNER ROUTES
@@ -374,151 +292,14 @@ app.get("/api/health/db", async (_req, res) => {
 // AUTH ROUTES
 // ==========================================
 
-app.get("/api/auth/check-username", checkUsernameLimiter, async (req, res) => {
-  try {
-    const { username } = req.query;
-    if (!username || !username.trim()) {
-      return res.status(400).json({ error: "Username wajib diisi!" });
-    }
-
-    const result = await pool.query(
-      `SELECT id FROM "users" WHERE username = $1 LIMIT 1`,
-      [username.trim()],
-    );
-
-    res.json({ available: result.rows.length === 0 });
-  } catch (err) {
-    console.error("Check Username Error:", err.message);
-    res.status(500).json({ error: "Gagal cek username." });
-  }
-});
-
-// FIX [MEDIUM]: Server-side password length check
-app.post("/api/auth/register", registerLimiter, async (req, res) => {
-  try {
-    const { email, password, username } = req.body;
-    if (!email || !password || !username) {
-      return res
-        .status(400)
-        .json({ error: "Email, password, dan username wajib diisi!" });
-    }
-
-    if (password.length < 8) {
-      return res
-        .status(400)
-        .json({ error: "Password minimal harus 8 karakter!" });
-    }
-
-    if (username.trim().length > 50) {
-      return res.status(400).json({ error: "Username maksimal 50 karakter!" });
-    }
-
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return res.status(400).json({ error: error.message });
-    if (!data.user)
-      return res.status(400).json({ error: "Registrasi gagal dilakukan." });
-
-    try {
-      await pool.query(
-        `INSERT INTO "users" (username, gems, level, exp, supabase_uid) 
-         VALUES ($1, 1000, 1, 0, $2)`,
-        [username.trim(), data.user.id],
-      );
-    } catch (dbErr) {
-      const duplicateSupabaseUser =
-        dbErr.code === "23505" &&
-        dbErr.constraint === "users_supabase_uid_key";
-
-      if (!duplicateSupabaseUser) {
-        await supabaseAdmin.auth.admin
-          .deleteUser(data.user.id)
-          .catch((e) => console.error("Rollback Auth Error:", e.message));
-      }
-
-      if (
-        dbErr.code === "23505" &&
-        dbErr.constraint === "users_username_key"
-      ) {
-        return res.status(409).json({ error: "Username sudah dipakai!" });
-      }
-
-      if (duplicateSupabaseUser) {
-        return res.status(409).json({
-          error: "Akun Supabase ini sudah memiliki profil pemain.",
-        });
-      }
-      throw dbErr;
-    }
-
-    res.status(201).json({
-      message:
-        "Registrasi berhasil! Silakan cek email untuk verifikasi jika diaktifkan.",
-      session: data.session,
-    });
-  } catch (err) {
-    console.error("Register Error:", err.message);
-    res.status(500).json({ error: "Server error saat mendaftarkan user." });
-  }
-});
-
-app.post("/api/auth/login", authLimiter, async (req, res) => {
-  try {
-    const { identifier, password } = req.body;
-    if (!identifier || !password) {
-      return res
-        .status(400)
-        .json({ error: "Email/Username dan password wajib diisi!" });
-    }
-
-    let email = identifier.trim();
-    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-
-    if (!isEmail) {
-      const result = await pool.query(
-        "SELECT supabase_uid FROM users WHERE username = $1",
-        [email],
-      );
-
-      if (result.rows.length === 0 || !result.rows[0].supabase_uid) {
-        return res
-          .status(400)
-          .json({ error: "Email/Username atau Password salah." });
-      }
-
-      const { data: adminData, error: adminError } =
-        await supabaseAdmin.auth.admin.getUserById(result.rows[0].supabase_uid);
-
-      if (adminError || !adminData?.user?.email) {
-        return res
-          .status(400)
-          .json({ error: "Email/Username atau Password salah." });
-      }
-
-      email = adminData.user.email;
-    }
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) {
-      return res
-        .status(400)
-        .json({ error: "Email/Username atau Password salah." });
-    }
-
-    res.json({ message: "Login sukses!", session: data.session });
-  } catch (err) {
-    console.error("Login Error:", err.message);
-    res.status(500).json({ error: "Server error saat login." });
-  }
-});
+// AUTH ROUTES (custom auth: cookie JWT + refresh rotation, see server/routes/auth.js)
+app.use("/api/auth", authRoutes);
 
 // ==========================================
 // SECURE GAME ROUTES
 // ==========================================
 
-// FIX [LOW]: Sanitize user object (remove supabase_uid)
+// Sanitize user object (strip password/session fields via shared helper)
 app.get("/api/dashboard", authenticateUser, async (req, res) => {
   try {
     const userId = req.userId;
