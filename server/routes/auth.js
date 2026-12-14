@@ -21,6 +21,13 @@ const { sendResetEmail } = require("../auth/mail");
 
 const router = express.Router();
 
+const DISABLE_RATE_LIMIT = process.env.DISABLE_RATE_LIMIT === "true";
+
+function makeLimiter(opts) {
+  if (DISABLE_RATE_LIMIT) return (req, res, next) => next();
+  return rateLimit(opts);
+}
+
 const ACCESS_TOKEN_TTL_SECONDS = (() => {
   const raw = Number(process.env.ACCESS_TOKEN_TTL_SECONDS);
   return Number.isSafeInteger(raw) && raw > 0 ? raw : 900;
@@ -46,7 +53,7 @@ const LOCKOUT_MINUTES = (() => {
   return Number.isSafeInteger(raw) && raw > 0 ? raw : 15;
 })();
 
-const authLimiter = rateLimit({
+const authLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
@@ -55,7 +62,7 @@ const authLimiter = rateLimit({
     res.status(429).json({ error: "Terlalu banyak percobaan, coba lagi nanti" }),
 });
 
-const registerLimiter = rateLimit({
+const registerLimiter = makeLimiter({
   windowMs: (() => {
     const raw = Number(process.env.REGISTER_RATE_LIMIT_WINDOW_MS);
     return Number.isSafeInteger(raw) && raw > 0 ? raw : 60 * 60 * 1000;
@@ -70,7 +77,7 @@ const registerLimiter = rateLimit({
     res.status(429).json({ error: "Terlalu banyak percobaan register, coba lagi nanti" }),
 });
 
-const checkUsernameLimiter = rateLimit({
+const checkUsernameLimiter = makeLimiter({
   windowMs: 5 * 60 * 1000,
   max: 30,
   standardHeaders: true,
@@ -79,7 +86,7 @@ const checkUsernameLimiter = rateLimit({
     res.status(429).json({ error: "Terlalu banyak percobaan, coba lagi nanti." }),
 });
 
-const forgotLimiter = rateLimit({
+const forgotLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
   max: 20,
   standardHeaders: true,

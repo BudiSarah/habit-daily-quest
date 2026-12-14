@@ -11,15 +11,18 @@ const PORT = process.env.PORT || 5000;
 // ==========================================
 // RATE LIMITING CONFIGURATION
 // ==========================================
-const gachaLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000,
-  max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({ error: "Terlalu banyak pull, coba lagi nanti" });
-  },
-});
+const gachaLimiter =
+  process.env.DISABLE_RATE_LIMIT === "true"
+    ? (req, res, next) => next()
+    : rateLimit({
+        windowMs: 1 * 60 * 1000,
+        max: 50,
+        standardHeaders: true,
+        legacyHeaders: false,
+        handler: (req, res) => {
+          res.status(429).json({ error: "Terlalu banyak pull, coba lagi nanti" });
+        },
+      });
 
 // ==========================================
 // MIDDLEWARE CONFIGURATION
