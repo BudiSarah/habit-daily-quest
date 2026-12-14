@@ -209,6 +209,7 @@ function App() {
   useEffect(() => {
     if (!session) return;
 
+    let ignore = false;
     setDataLoading(true);
     fetch(`${API_URL}/api/dashboard`, {
       headers: {
@@ -217,14 +218,24 @@ function App() {
     })
       .then((res) => res.json())
       .then((data) => {
+        if (ignore) return;
         setUserData(data.user);
         setHabits(data.habits);
       })
       .catch((err) => console.error("Error:", err))
-      .finally(() => setDataLoading(false));
+      .finally(() => {
+        if (!ignore) setDataLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
   }, [session?.user?.id]);
 
   const authFetch = (url, options = {}) => {
+    if (!session?.access_token) {
+      return Promise.reject(new Error("Not authenticated"));
+    }
     return fetch(url, {
       ...options,
       headers: {
@@ -246,6 +257,8 @@ function App() {
     const oldLevel = userData.level || 1;
 
     const completedToday = habits.filter((h) => h.is_completed).length;
+    // Optimistic lokal hanya untuk UI; sumber kebenaran reward adalah server.
+    // Tampilkan notifikasi dasar dulu, level-up ditambahkan oleh response server.
     let earnedExp = 50;
     let earnedGems = 30;
 
@@ -268,23 +281,23 @@ function App() {
     const currentExp = userData.exp || 0;
     const currentLevel = userData.level || 1;
     const newExp = currentExp + earnedExp;
-    const levelUp = newExp >= 100;
+    const predictedLevelUp = newExp >= 100;
 
     setUserData((prev) => ({
       ...prev,
       gems: prev.gems + earnedGems,
-      exp: levelUp ? newExp - 100 : newExp,
-      level: levelUp ? currentLevel + 1 : currentLevel,
+      exp: predictedLevelUp ? newExp - 100 : newExp,
+      level: predictedLevelUp ? currentLevel + 1 : currentLevel,
     }));
 
-    if (levelUp) setTimeout(() => playSound("level_up"), 100);
+    if (predictedLevelUp) setTimeout(() => playSound("level_up"), 100);
 
-    // Show notification dengan gems dan exp
-    const notificationMessage = levelUp
-      ? `+${earnedGems} Gems, +${earnedExp} XP, Level Up!`
-      : `+${earnedGems} Gems, +${earnedExp} XP`;
-
-    showSuccess("Quest Complete!", notificationMessage, 3000);
+    // Satu notifikasi saja; jika server memang naik level, pesannya diganti.
+    showSuccess(
+      "Quest Complete!",
+      `+${earnedGems} Gems, +${earnedExp} XP`,
+      3000,
+    );
 
     authFetch(`${API_URL}/api/habits/${habitId}/complete`, { method: "POST" })
       .then((res) => res.json())
@@ -303,10 +316,10 @@ function App() {
         setHabits(data.habits);
 
         if (data.user.level > oldLevel) {
-          setTimeout(() => playSound("level_up"), 100);
+          // Ganti notifikasi "Quest Complete" dengan Level Up (hanya satu)
           showSuccess(
             "Level Up!",
-            `You reached level ${data.user.level}!`,
+            `You reached level ${data.user.level}! (+${data.rewardInfo?.earnedGems ?? earnedGems} Gems, +${data.rewardInfo?.earnedExp ?? earnedExp} XP)`,
             3000,
           );
         }
@@ -536,17 +549,17 @@ function App() {
   const FONT_ITEMS = ["r_pink", "sr_gold", "shop_crown"];
 
   const equipItem = (itemId) => {
-    setUserData((prev) => {
-      const isTheme = THEME_ITEMS.includes(itemId);
-      const isBorder = itemId === "r_blue";
-      const isFont = FONT_ITEMS.includes(itemId);
-      return {
-        ...prev,
-        equipped_theme: isTheme ? itemId : prev.equipped_theme,
-        equipped_border: isBorder ? itemId : prev.equipped_border,
-        equipped_font: isFont ? itemId : prev.equipped_font,
-      };
-    });
+    const prev = userData;
+    const isTheme = THEME_ITEMS.includes(itemId);
+    const isBorder = itemId === "r_blue";
+    const isFont = FONT_ITEMS.includes(itemId);
+
+    setUserData((prev) => ({
+      ...prev,
+      equipped_theme: isTheme ? itemId : prev.equipped_theme,
+      equipped_border: isBorder ? itemId : prev.equipped_border,
+      equipped_font: isFont ? itemId : prev.equipped_font,
+    }));
 
     authFetch(`${API_URL}/api/gacha/equip`, {
       method: "POST",
@@ -557,24 +570,27 @@ function App() {
       .then((data) => {
         if (data.error) {
           alert(data.error);
-          setUserData((prev) => ({ ...prev }));
+          setUserData(prev); // revert kalau server menolak
         }
       })
-      .catch((err) => console.error("Error equipping:", err));
+      .catch((err) => {
+        console.error("Error equipping:", err);
+        setUserData(prev);
+      });
   };
 
   const unequipItem = (itemId) => {
-    setUserData((prev) => {
-      const isTheme = THEME_ITEMS.includes(itemId);
-      const isBorder = itemId === "r_blue";
-      const isFont = FONT_ITEMS.includes(itemId);
-      return {
-        ...prev,
-        equipped_theme: isTheme ? null : prev.equipped_theme,
-        equipped_border: isBorder ? null : prev.equipped_border,
-        equipped_font: isFont ? null : prev.equipped_font,
-      };
-    });
+    const prev = userData;
+    const isTheme = THEME_ITEMS.includes(itemId);
+    const isBorder = itemId === "r_blue";
+    const isFont = FONT_ITEMS.includes(itemId);
+
+    setUserData((prev) => ({
+      ...prev,
+      equipped_theme: isTheme ? null : prev.equipped_theme,
+      equipped_border: isBorder ? null : prev.equipped_border,
+      equipped_font: isFont ? null : prev.equipped_font,
+    }));
 
     authFetch(`${API_URL}/api/gacha/unequip`, {
       method: "POST",
@@ -583,9 +599,15 @@ function App() {
     })
       .then((res) => res.json())
       .then((data) => {
-        if (data.error) alert(data.error);
+        if (data.error) {
+          alert(data.error);
+          setUserData(prev);
+        }
       })
-      .catch((err) => console.error("Error unequipping:", err));
+      .catch((err) => {
+        console.error("Error unequipping:", err);
+        setUserData(prev);
+      });
   };
 
   const handleQuestSuccess = () => {

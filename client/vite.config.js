@@ -5,6 +5,7 @@ import svgr from "vite-plugin-svgr";
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), svgr()],
+  envDir: "..",
   server: {
     proxy: {
       // Meneruskan semua request /api ke backend Express lokal kamu

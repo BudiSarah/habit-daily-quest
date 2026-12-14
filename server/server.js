@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
@@ -511,6 +511,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 app.get("/api/dashboard", authenticateUser, async (req, res) => {
   try {
     const userId = req.userId;
+    await resetDailyQuestsIfNeeded(userId);
     const userResult = await pool.query("SELECT * FROM users WHERE id = $1", [
       userId,
     ]);
@@ -587,6 +588,7 @@ app.post("/api/habits/:id/complete", authenticateUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await resetDailyQuestsIfNeeded(userId);
     const habitId = parseInt(req.params.id);
     const userId = req.userId;
 
@@ -1192,6 +1194,41 @@ app.post("/api/shop/redeem", authenticateUser, async (req, res) => {
 
 const TICKET_PRICE = 60;
 
+// FIX: Reset semua quest pada awal hari (UTC) agar "daily" benar-benar harian.
+// Dipaanggil di awal setiap request yang butuh data harian.
+const resetDailyQuestsIfNeeded = async (userId) => {
+  const todayStr = new Date().toISOString().split("T")[0];
+  const { rows } = await pool.query(
+    `SELECT last_reset_date FROM users WHERE id = $1`,
+    [userId],
+  );
+  const lastReset = rows[0]?.last_reset_date
+    ? new Date(rows[0].last_reset_date).toISOString().split("T")[0]
+    : null;
+
+  if (lastReset === todayStr) return;
+
+  await pool.query("BEGIN");
+  try {
+    await pool.query(
+      `UPDATE habits SET is_completed = false WHERE user_id = $1 AND is_completed = true`,
+      [userId],
+    );
+    await pool.query(
+      `DELETE FROM daily_activity WHERE user_id = $1 AND activity_date < $2`,
+      [userId, todayStr],
+    );
+    await pool.query(
+      `UPDATE users SET last_reset_date = CURRENT_DATE WHERE id = $1`,
+      [userId],
+    );
+    await pool.query("COMMIT");
+  } catch (err) {
+    await pool.query("ROLLBACK");
+    throw err;
+  }
+};
+
 // FIX [LOW]: DB Transaction untuk Buy Ticket
 app.post(
   "/api/shop/buy-ticket",
@@ -1207,14 +1244,14 @@ app.post(
         "SELECT shards FROM users WHERE id = $1 FOR UPDATE",
         [userId],
       );
-      if (userCheck.rows[0].shards < 60) {
+      if (userCheck.rows[0].shards < TICKET_PRICE) {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: "Not enough Shards!" });
       }
 
       await client.query(
-        "UPDATE users SET shards = shards - 60 WHERE id = $1",
-        [userId],
+        "UPDATE users SET shards = shards - $1 WHERE id = $2",
+        [TICKET_PRICE, userId],
       );
 
       const result = await performGachaPull(client, userId, "standard");
