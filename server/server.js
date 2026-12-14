@@ -584,7 +584,7 @@ app.get("/api/leaderboard/level", authenticateUser, async (req, res) => {
       `SELECT u.id, u.username, u.level, u.exp, u.last_login, u.equipped_border, u.equipped_font
        FROM users u ${where}
        ORDER BY ${orderBy}
-       LIMIT $2 OFFSET $3`,
+       LIMIT $${whereParam.length + 1} OFFSET $${whereParam.length + 2}`,
       [...whereParam, limit, offset],
     );
 
@@ -636,7 +636,7 @@ app.get("/api/leaderboard/streak", authenticateUser, async (req, res) => {
       `${base} ${where}
        GROUP BY u.id, u.username, u.level, u.exp, u.last_login, u.equipped_border, u.equipped_font
        ORDER BY max_streak DESC, u.level DESC
-       LIMIT $2 OFFSET $3`,
+       LIMIT $${whereParam.length + 1} OFFSET $${whereParam.length + 2}`,
       [...whereParam, limit, offset],
     );
 
