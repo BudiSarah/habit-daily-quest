@@ -18,29 +18,31 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
 ### Installing
 
 1. Clone repositori ini ke komputer lokalmu.
-2. **Setup Backend:**
-   * Masuk ke folder `server` dan instal seluruh dependensi (`express`, `pg`, `cors`, `dotenv`, `@supabase/supabase-js`, `express-rate-limit`):
+2. Buat satu file `.env` di root repositori:
+    ```env
+    DATABASE_URL=string_koneksi_postgresql_kamu
+    SUPABASE_URL=https://your-project.supabase.co
+    SUPABASE_ANON_KEY=your_supabase_publishable_or_anon_key
+    SUPABASE_SERVICE_ROLE_KEY=your_supabase_secret_key
+    VITE_SUPABASE_URL=https://your-project.supabase.co
+    VITE_SUPABASE_ANON_KEY=your_supabase_publishable_or_anon_key
+    PORT=5000
+    ```
+    Jangan commit `.env`. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan backend dan tidak boleh diberi prefix `VITE_`.
+3. **Setup database:**
+    * Masuk ke folder `server`, instal dependensi, lalu jalankan migration dan seed:
      ```bash
+       cd server
      npm install
+       npm run db:migrate
+       npm run db:seed
      ```
-   * Buat file `.env` di folder `server/` dan masukkan kredensial PostgreSQL serta Supabase kamu:
-     ```env
-     PORT=5000
-     DATABASE_URL=string_koneksi_postgresql_kamu
-     SUPABASE_URL=https://your-project.supabase.co
-     SUPABASE_ANON_KEY=your_supabase_anon_key
-     SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-     ```
-3. **Setup Frontend:**
+    * Migration membuat tabel dan kebijakan akses. Seed menambahkan contoh Limited Banner selama 30 hari; jalankan hanya jika ingin data contoh tersebut.
+4. **Setup Frontend:**
    * Masuk ke folder `client` dan instal dependensi UI (framework Tailwind CSS v4 sudah langsung termasuk di dalamnya):
      ```bash
+       cd ../client
      npm install
-     ```
-   * Buat file `.env` di folder `client/`:
-     ```env
-     VITE_SUPABASE_URL=https://your-project.supabase.co
-     VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-     VITE_API_URL=http://localhost:5000
      ```
 
 ### Executing program
@@ -49,7 +51,7 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
    ```bash
    npm run dev
    ```
-2. Jalankan server:
+2. Jalankan server dari folder `server`:
    ```bash
    npm start
    ```
