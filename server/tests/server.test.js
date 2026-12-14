@@ -670,4 +670,103 @@ describe("Gambit API Unit Tests (Mocked DB & Cookie JWT Auth)", () => {
       .set("Cookie", `gambit_refresh_token=${oldRefresh}`);
     expect(reuse.statusCode).toBe(401);
   });
+
+  // ---------- Leaderboard (paged/searched) & player profile ----------
+  test("GET /api/leaderboard/level returns paged page+hasNextPage+myRank", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ total: "25" }] }) // count
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 1, username: "a", level: 5, exp: 10, last_login: null, equipped_border: null, equipped_font: null },
+        ],
+      }) // data
+      .mockResolvedValueOnce({ rows: [{ level: 3, exp: 1 }] }) // me
+      .mockResolvedValueOnce({ rows: [{ rank: "7" }] }); // rank count
+
+    const res = await request(app)
+      .get("/api/leaderboard/level?page=2&limit=10")
+      .set("Origin", "http://localhost:5173")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.page).toBe(2);
+    expect(res.body.total).toBe(25);
+    expect(res.body.hasNextPage).toBe(true);
+    expect(res.body.myRank).toBe(8);
+    expect(res.body.leaderboard[0].username).toBe("a");
+  });
+
+  test("GET /api/leaderboard/level applies search filter", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ total: "0" }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ level: 1, exp: 0 }] })
+      .mockResolvedValueOnce({ rows: [{ rank: "0" }] });
+
+    const res = await request(app)
+      .get("/api/leaderboard/level?search=zzz")
+      .set("Origin", "http://localhost:5173")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.leaderboard).toEqual([]);
+    expect(res.body.hasNextPage).toBe(false);
+  });
+
+  test("GET /api/leaderboard/streak returns myRank and myMaxStreak", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ total: "3" }] }) // count
+      .mockResolvedValueOnce({
+        rows: [{ id: 1, username: "a", level: 4, exp: 0, last_login: null, equipped_border: null, equipped_font: null, max_streak: "9" }],
+      }) // data
+      .mockResolvedValueOnce({ rows: [{ level: 2 }] }) // me level
+      .mockResolvedValueOnce({ rows: [{ ms: "4" }] }) // my max streak
+      .mockResolvedValueOnce({ rows: [{ rank: "1" }] }); // rank count
+
+    const res = await request(app)
+      .get("/api/leaderboard/streak")
+      .set("Origin", "http://localhost:5173")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.myMaxStreak).toBe(4);
+    expect(res.body.myRank).toBe(2);
+    expect(res.body.leaderboard[0].max_streak).toBe(9);
+  });
+
+  test("GET /api/players/:id/profile returns aggregates and sanitized fields", async () => {
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [{ id: 7, username: "target", level: 8, exp: 30, created_at: new Date(), last_login: new Date(), equipped_theme: "sr_dark", equipped_border: null, equipped_font: null }],
+      }) // user
+      .mockResolvedValueOnce({ rows: [{ total: "42", days: "5" }] }) // activity
+      .mockResolvedValueOnce({ rows: [{ item_id: "r_blue" }, { item_id: "sr_gold" }] }) // inventory
+      .mockResolvedValueOnce({ rows: [{ total: "12" }] }); // pulls
+
+    const res = await request(app)
+      .get("/api/players/7/profile")
+      .set("Origin", "http://localhost:5173")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.player.username).toBe("target");
+    expect(res.body.player.totalQuestsCompleted).toBe(42);
+    expect(res.body.player.activeDays).toBe(5);
+    expect(res.body.player.cosmeticsCount).toBe(2);
+    expect(res.body.player.totalPulls).toBe(12);
+    expect(res.body.player).not.toHaveProperty("password_hash");
+  });
+
+  test("GET /api/players/:id/profile 400 for invalid id and 404 when missing", async () => {
+    const bad = await request(app)
+      .get("/api/players/abc/profile")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+    expect(bad.statusCode).toBe(400);
+
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    const missing = await request(app)
+      .get("/api/players/999/profile")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+    expect(missing.statusCode).toBe(404);
+  });
 });

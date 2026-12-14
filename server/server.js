@@ -132,6 +132,7 @@ pool.connect((err, client, release) => {
 // AUTHENTICATION MIDDLEWARE (cookie + JWT)
 // ==========================================
 const { authenticateUser } = require("./auth/middleware");
+const { parseId } = require("./auth/validation");
 const authRoutes = require("./routes/auth");
 
 app.use(cookieParser());
@@ -549,13 +550,66 @@ app.get("/api/activity-history", authenticateUser, async (req, res) => {
   }
 });
 
+const parsePaging = (req) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+  const search = req.query.search ? String(req.query.search).trim() : "";
+  return { page, limit, search };
+};
+
+const buildLeaderboardRow = (row) => ({
+  id: row.id,
+  username: row.username,
+  level: row.level,
+  exp: row.exp,
+  last_login: row.last_login,
+  max_streak: row.max_streak != null ? parseInt(row.max_streak, 10) : 0,
+  equipped_border: row.equipped_border,
+  equipped_font: row.equipped_font,
+});
+
 app.get("/api/leaderboard/level", authenticateUser, async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT id, username, level, exp, equipped_border, equipped_font 
-       FROM users ORDER BY level DESC, exp DESC LIMIT 10`,
+    const { page, limit, search } = parsePaging(req);
+    const offset = (page - 1) * limit;
+    const orderBy = "u.level DESC, u.exp DESC";
+    const where = search ? "WHERE u.username ILIKE $1" : "";
+    const whereParam = search ? [`%${search}%`] : [];
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*) AS total FROM users u ${where}`,
+      whereParam,
     );
-    res.json({ leaderboard: result.rows });
+    const dataResult = await pool.query(
+      `SELECT u.id, u.username, u.level, u.exp, u.last_login, u.equipped_border, u.equipped_font
+       FROM users u ${where}
+       ORDER BY ${orderBy}
+       LIMIT $2 OFFSET $3`,
+      [...whereParam, limit, offset],
+    );
+
+    const total = parseInt(countResult.rows[0].total, 10) || 0;
+    let myRank = null;
+    const me = await pool.query(
+      "SELECT level, exp FROM users WHERE id = $1",
+      [req.userId],
+    );
+    if (me.rows[0]) {
+      const rankResult = await pool.query(
+        "SELECT COUNT(*) AS rank FROM users WHERE level > $1 OR (level = $1 AND exp > $2)",
+        [me.rows[0].level, me.rows[0].exp || 0],
+      );
+      myRank = (parseInt(rankResult.rows[0].rank, 10) || 0) + 1;
+    }
+
+    res.json({
+      leaderboard: dataResult.rows.map(buildLeaderboardRow),
+      page,
+      limit,
+      total,
+      hasNextPage: offset + dataResult.rows.length < total,
+      myRank,
+    });
   } catch (err) {
     console.error("Leaderboard Level Error:", err.message);
     res.status(500).json({ error: "Gagal mengambil data Leaderboard Level" });
@@ -564,15 +618,122 @@ app.get("/api/leaderboard/level", authenticateUser, async (req, res) => {
 
 app.get("/api/leaderboard/streak", authenticateUser, async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT u.id, u.username, u.level, COALESCE(MAX(h.streak), 0) AS max_streak, u.equipped_border, u.equipped_font 
-       FROM users u LEFT JOIN habits h ON u.id = h.user_id
-       GROUP BY u.id ORDER BY max_streak DESC, u.level DESC LIMIT 10`,
+    const { page, limit, search } = parsePaging(req);
+    const offset = (page - 1) * limit;
+    const base = `
+      SELECT u.id, u.username, u.level, u.exp, u.last_login, u.equipped_border, u.equipped_font,
+             COALESCE(MAX(h.streak), 0) AS max_streak
+      FROM users u LEFT JOIN habits h ON u.id = h.user_id
+    `;
+    const where = search ? "WHERE u.username ILIKE $1" : "";
+    const whereParam = search ? [`%${search}%`] : [];
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*) AS total FROM users u ${where}`,
+      whereParam,
     );
-    res.json({ leaderboard: result.rows });
+    const dataResult = await pool.query(
+      `${base} ${where}
+       GROUP BY u.id, u.username, u.level, u.exp, u.last_login, u.equipped_border, u.equipped_font
+       ORDER BY max_streak DESC, u.level DESC
+       LIMIT $2 OFFSET $3`,
+      [...whereParam, limit, offset],
+    );
+
+    const total = parseInt(countResult.rows[0].total, 10) || 0;
+    const me = await pool.query(
+      "SELECT level FROM users WHERE id = $1",
+      [req.userId],
+    );
+    let myRank = null;
+    let myMaxStreak = 0;
+    if (me.rows[0]) {
+      const my = await pool.query(
+        "SELECT COALESCE(MAX(streak), 0) AS ms FROM habits WHERE user_id = $1",
+        [req.userId],
+      );
+      myMaxStreak = parseInt(my.rows[0].ms, 10) || 0;
+      const rankResult = await pool.query(
+        `SELECT COUNT(*) AS rank FROM (
+           SELECT u2.id, COALESCE(MAX(h2.streak), 0) AS ms
+           FROM users u2 LEFT JOIN habits h2 ON h2.user_id = u2.id
+           GROUP BY u2.id
+         ) t
+         JOIN users u3 ON u3.id = t.id
+         WHERE t.ms > $1 OR (t.ms = $1 AND u3.level > $2)`,
+        [myMaxStreak, me.rows[0].level],
+      );
+      myRank = (parseInt(rankResult.rows[0].rank, 10) || 0) + 1;
+    }
+
+    res.json({
+      leaderboard: dataResult.rows.map((r) => ({
+        ...buildLeaderboardRow(r),
+        max_streak: parseInt(r.max_streak, 10) || 0,
+      })),
+      page,
+      limit,
+      total,
+      hasNextPage: offset + dataResult.rows.length < total,
+      myRank,
+      myMaxStreak,
+    });
   } catch (err) {
     console.error("Leaderboard Streak Error:", err.message);
     res.status(500).json({ error: "Gagal mengambil data Leaderboard Streak" });
+  }
+});
+
+// GET /api/players/:id/profile — sanitized profile + aggregates (replaces client Supabase fan-out)
+app.get("/api/players/:id/profile", authenticateUser, async (req, res) => {
+  try {
+    const targetId = parseId(req.params.id);
+    if (!targetId) {
+      return res.status(400).json({ error: "ID pemain tidak valid." });
+    }
+
+    const userResult = await pool.query(
+      `SELECT id, username, level, exp, created_at, last_login,
+              equipped_theme, equipped_border, equipped_font
+       FROM users WHERE id = $1`,
+      [targetId],
+    );
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ error: "Player not found" });
+    }
+    const user = userResult.rows[0];
+
+    const [activity, inventory, pulls] = await Promise.all([
+      pool.query(
+        "SELECT COALESCE(SUM(completed_count), 0) AS total, COUNT(*) FILTER (WHERE completed_count > 0) AS days FROM daily_activity WHERE user_id = $1",
+        [targetId],
+      ),
+      pool.query("SELECT item_id FROM inventory WHERE user_id = $1", [targetId]),
+      pool.query("SELECT COUNT(*) AS total FROM gacha_history WHERE user_id = $1", [
+        targetId,
+      ]),
+    ]);
+
+    res.json({
+      player: {
+        id: user.id,
+        username: user.username,
+        level: user.level,
+        exp: user.exp,
+        created_at: user.created_at,
+        last_login: user.last_login,
+        equipped_theme: user.equipped_theme,
+        equipped_border: user.equipped_border,
+        equipped_font: user.equipped_font,
+        totalQuestsCompleted: parseInt(activity.rows[0].total, 10) || 0,
+        activeDays: parseInt(activity.rows[0].days, 10) || 0,
+        cosmeticsCount: inventory.rows.length,
+        totalPulls: parseInt(pulls.rows[0].total, 10) || 0,
+      },
+    });
+  } catch (err) {
+    console.error("Player profile error:", err.message);
+    res.status(500).json({ error: "Server error" });
   }
 });
 
