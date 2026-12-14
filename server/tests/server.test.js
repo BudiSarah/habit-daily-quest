@@ -55,6 +55,25 @@ describe("Gambit API Unit Tests (Mocked DB & Auth)", () => {
     expect(res.body.message).toContain("Backend is alive");
   });
 
+  test("GET /api/health/db reports connected when the database query succeeds", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ "?column?": 1 }] });
+
+    const res = await request(app).get("/api/health/db");
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ status: "connected" });
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+
+  test("GET /api/health/db reports disconnected when the database query fails", async () => {
+    mockQuery.mockRejectedValueOnce(new Error("database unavailable"));
+
+    const res = await request(app).get("/api/health/db");
+
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ status: "disconnected" });
+  });
+
   test("POST /api/auth/register gagal (400) jika password kurang dari 8 karakter", async () => {
     const res = await request(app).post("/api/auth/register").send({
       email: "hero@test.com",

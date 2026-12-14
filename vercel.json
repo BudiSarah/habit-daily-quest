@@ -4,6 +4,12 @@
     "client": {
       "root": "client",
       "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/db-status",
+          "destination": "/index.html"
+        }
+      ],
       "headers": [
         {
           "source": "/(.*)",

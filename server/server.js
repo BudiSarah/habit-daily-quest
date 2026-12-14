@@ -360,6 +360,19 @@ app.get("/", (req, res) => {
   res.status(200).json({ message: "🚀 Backend is alive and running!" });
 });
 
+app.get("/api/health/db", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.set("Cache-Control", "no-store").json({ status: "connected" });
+  } catch (err) {
+    console.error("Database health check failed:", err.message);
+    res
+      .set("Cache-Control", "no-store")
+      .status(503)
+      .json({ status: "disconnected" });
+  }
+});
+
 // ==========================================
 // AUTH ROUTES
 // ==========================================

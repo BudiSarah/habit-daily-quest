@@ -18,6 +18,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import DatabaseStatusPage from "./pages/DatabaseStatusPage";
 import ShowcaseModal from "./components/ShowcaseModal";
 import NotificationOverlay from "./components/NotificationOverlay";
 import LoadingScreen from "./components/LoadingScreen"
@@ -714,6 +715,10 @@ function App() {
   };
 
   // ── AUTH GUARD ────────────────────────────────────────────────────────────
+  if (window.location.pathname === "/db-status") {
+    return <DatabaseStatusPage />;
+  }
+
   if (authLoading) return <LoadingScreen />;
 
   if (authPage === "reset-password") {
