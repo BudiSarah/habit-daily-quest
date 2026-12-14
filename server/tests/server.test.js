@@ -23,13 +23,15 @@ jest.mock("pg", () => ({
 }));
 
 const mockGetUser = jest.fn();
+const mockSignUp = jest.fn();
+const mockDeleteUser = jest.fn();
 jest.mock("@supabase/supabase-js", () => ({
   createClient: jest.fn(() => ({
     auth: {
       getUser: mockGetUser,
       signInWithPassword: jest.fn(),
-      signUp: jest.fn(),
-      admin: { getUserById: jest.fn(), deleteUser: jest.fn() },
+      signUp: mockSignUp,
+      admin: { getUserById: jest.fn(), deleteUser: mockDeleteUser },
     },
   })),
 }));
@@ -61,6 +63,27 @@ describe("Gambit API Unit Tests (Mocked DB & Auth)", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toMatch(/8 karakter/i);
+  });
+
+  test("POST /api/auth/register membedakan profil Supabase yang sudah ada", async () => {
+    mockSignUp.mockResolvedValueOnce({
+      data: { user: { id: "uid-existing" }, session: null },
+      error: null,
+    });
+    mockQuery.mockRejectedValueOnce({
+      code: "23505",
+      constraint: "users_supabase_uid_key",
+    });
+
+    const res = await request(app).post("/api/auth/register").send({
+      email: "hero@test.com",
+      password: "password123",
+      username: "new-player",
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.body.error).toMatch(/sudah memiliki profil pemain/i);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
   });
 
   test("GET /api/auth/lookup-email sudah dihapus (404) agar email user tidak bocor", async () => {

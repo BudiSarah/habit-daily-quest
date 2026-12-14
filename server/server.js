@@ -415,12 +415,27 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
         [username.trim(), data.user.id],
       );
     } catch (dbErr) {
-      await supabaseAdmin.auth.admin
-        .deleteUser(data.user.id)
-        .catch((e) => console.error("Rollback Auth Error:", e.message));
+      const duplicateSupabaseUser =
+        dbErr.code === "23505" &&
+        dbErr.constraint === "users_supabase_uid_key";
 
-      if (dbErr.code === "23505") {
-        return res.status(400).json({ error: "Username sudah dipakai!" });
+      if (!duplicateSupabaseUser) {
+        await supabaseAdmin.auth.admin
+          .deleteUser(data.user.id)
+          .catch((e) => console.error("Rollback Auth Error:", e.message));
+      }
+
+      if (
+        dbErr.code === "23505" &&
+        dbErr.constraint === "users_username_key"
+      ) {
+        return res.status(409).json({ error: "Username sudah dipakai!" });
+      }
+
+      if (duplicateSupabaseUser) {
+        return res.status(409).json({
+          error: "Akun Supabase ini sudah memiliki profil pemain.",
+        });
       }
       throw dbErr;
     }
