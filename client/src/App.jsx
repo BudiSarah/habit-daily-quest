@@ -49,9 +49,7 @@ const HamburgerIcon = (props) => (
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const API_URL =
-  import.meta.env.VITE_API_URL ||
-  (window.location.hostname === "localhost" ? "http://localhost:5000" : ""); 
+const API_URL = "";
 
 const ITEM_NAME_MAP = {
   r_blue: "Cyan Border",

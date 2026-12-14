@@ -113,7 +113,21 @@ const corsOptions = {
   optionsSuccessStatus: 200,
 };
 
-app.use(cors(corsOptions));
+const corsMiddleware = cors(corsOptions);
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+  const requestHosts = [req.get("x-forwarded-host"), req.get("host")]
+    .filter(Boolean)
+    .flatMap((host) => host.split(",").map((value) => value.trim()));
+
+  try {
+    if (origin && requestHosts.includes(new URL(origin).host)) return next();
+  } catch {
+    // Let the CORS middleware reject malformed or untrusted origins.
+  }
+
+  corsMiddleware(req, res, next);
+});
 app.use(express.json());
 
 // ==========================================
