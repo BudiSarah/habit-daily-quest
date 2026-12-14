@@ -7,6 +7,10 @@ const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const positiveIntegerFromEnv = (name, fallback) => {
+  const value = Number(process.env[name]);
+  return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+};
 
 // ==========================================
 // HELPER: SANITIZE USER DATA (Sembunyikan sensitive field)
@@ -43,8 +47,8 @@ const authLimiter = rateLimit({
 });
 
 const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 3,
+  windowMs: positiveIntegerFromEnv("REGISTER_RATE_LIMIT_WINDOW_MS", 60 * 60 * 1000),
+  max: positiveIntegerFromEnv("REGISTER_RATE_LIMIT_MAX", 3),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {

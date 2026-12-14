@@ -27,8 +27,10 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
     VITE_SUPABASE_URL=https://your-project.supabase.co
     VITE_SUPABASE_ANON_KEY=your_supabase_publishable_or_anon_key
     PORT=5000
+    REGISTER_RATE_LIMIT_MAX=3
+    REGISTER_RATE_LIMIT_WINDOW_MS=3600000
     ```
-    Jangan commit `.env`. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan backend dan tidak boleh diberi prefix `VITE_`.
+    `REGISTER_RATE_LIMIT_MAX` mengatur jumlah percobaan register per IP dan `REGISTER_RATE_LIMIT_WINDOW_MS` mengatur jendela waktunya dalam milidetik. Nilai defaultnya masing-masing `3` dan `3600000` (1 jam). Jangan commit `.env`. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan backend dan tidak boleh diberi prefix `VITE_`.
 3. **Setup database:**
     * Masuk ke folder `server`, instal dependensi, lalu jalankan migration dan seed:
      ```bash
