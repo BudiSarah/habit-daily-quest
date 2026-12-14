@@ -54,18 +54,6 @@ const registerLimiter = rateLimit({
   },
 });
 
-const lookupEmailLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      error: "Terlalu banyak percobaan, coba lagi nanti.",
-    });
-  },
-});
-
 const checkUsernameLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: 30,
@@ -278,13 +266,28 @@ app.post("/api/admin/banner/create", authenticateUser, async (req, res) => {
 
     const { name, rateUpItemId, startDate, durationDays } = req.body;
     const startDateObj = new Date(startDate);
+    const days = Number(durationDays);
+    if (
+      !name ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      !rateUpItemId ||
+      typeof rateUpItemId !== "string" ||
+      !startDate ||
+      Number.isNaN(startDateObj.getTime()) ||
+      !Number.isInteger(days) ||
+      days <= 0
+    ) {
+      return res.status(400).json({ error: "Data banner tidak valid." });
+    }
+
     const endDateObj = new Date(startDateObj);
-    endDateObj.setDate(endDateObj.getDate() + durationDays);
+    endDateObj.setDate(endDateObj.getDate() + days);
 
     const result = await pool.query(
       `INSERT INTO limited_banners (name, rate_up_item_id, start_date, end_date, is_active)
        VALUES ($1, $2, $3, $4, true) RETURNING *`,
-      [name, rateUpItemId, startDateObj, endDateObj],
+      [name.trim(), rateUpItemId, startDateObj, endDateObj],
     );
 
     res.json({
@@ -360,37 +363,6 @@ app.get("/", (req, res) => {
 // ==========================================
 // AUTH ROUTES
 // ==========================================
-
-app.get("/api/auth/lookup-email", lookupEmailLimiter, async (req, res) => {
-  try {
-    const { username } = req.query;
-    if (!username || !username.trim()) {
-      return res.status(400).json({ error: "Username wajib diisi!" });
-    }
-
-    const result = await pool.query(
-      `SELECT supabase_uid FROM "users" WHERE username = $1 LIMIT 1`,
-      [username.trim()],
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: "User tidak ditemukan." });
-    }
-
-    const { data, error } = await supabaseAdmin.auth.admin.getUserById(
-      result.rows[0].supabase_uid,
-    );
-
-    if (error || !data?.user?.email) {
-      return res.status(404).json({ error: "User tidak ditemukan." });
-    }
-
-    res.json({ email: data.user.email });
-  } catch (err) {
-    console.error("Lookup Email Error:", err.message);
-    res.status(500).json({ error: "Gagal mencari akun." });
-  }
-});
 
 app.get("/api/auth/check-username", checkUsernameLimiter, async (req, res) => {
   try {
@@ -599,12 +571,17 @@ app.get("/api/dashboard", authenticateUser, async (req, res) => {
 
 // FIX [LOW]: DB Transaction for habit completion
 app.post("/api/habits/:id/complete", authenticateUser, async (req, res) => {
+  const habitId = Number(req.params.id);
+  if (!Number.isInteger(habitId) || habitId <= 0) {
+    return res.status(400).json({ error: "ID habit tidak valid." });
+  }
+
+  const userId = req.userId;
+  await resetDailyQuestsIfNeeded(userId);
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await resetDailyQuestsIfNeeded(userId);
-    const habitId = parseInt(req.params.id);
-    const userId = req.userId;
 
     const habitCheck = await client.query(
       "SELECT * FROM habits WHERE id = $1 AND user_id = $2 FOR UPDATE",
@@ -910,13 +887,19 @@ app.post("/api/gacha/unequip", authenticateUser, async (req, res) => {
 
 app.delete("/api/habits/:id", authenticateUser, async (req, res) => {
   try {
-    const habitId = parseInt(req.params.id);
+    const habitId = Number(req.params.id);
+    if (!Number.isInteger(habitId) || habitId <= 0) {
+      return res.status(400).json({ error: "ID habit tidak valid." });
+    }
     const userId = req.userId;
 
-    await pool.query("DELETE FROM habits WHERE id = $1 AND user_id = $2", [
-      habitId,
-      userId,
-    ]);
+    const deleteResult = await pool.query(
+      "DELETE FROM habits WHERE id = $1 AND user_id = $2",
+      [habitId, userId],
+    );
+    if (deleteResult.rowCount === 0) {
+      return res.status(404).json({ error: "Habit not found" });
+    }
     const updatedHabits = await pool.query(
       "SELECT * FROM habits WHERE user_id = $1 ORDER BY sort_order ASC, id ASC",
       [userId],
@@ -1089,6 +1072,9 @@ app.post(
   },
 );
 
+const TICKET_PRICE = 60;
+const SHIELD_PRICE = 120;
+
 app.get("/api/shop/items", authenticateUser, async (req, res) => {
   try {
     const userId = req.userId;
@@ -1206,10 +1192,8 @@ app.post("/api/shop/redeem", authenticateUser, async (req, res) => {
   }
 });
 
-const TICKET_PRICE = 60;
-
 // FIX: Reset semua quest pada awal hari (UTC) agar "daily" benar-benar harian.
-// Dipaanggil di awal setiap request yang butuh data harian.
+// Dipanggil di awal setiap request yang butuh data harian.
 const resetDailyQuestsIfNeeded = async (userId) => {
   const todayStr = new Date().toISOString().split("T")[0];
   const { rows } = await pool.query(
@@ -1242,7 +1226,6 @@ const resetDailyQuestsIfNeeded = async (userId) => {
     throw err;
   }
 };
-
 // FIX [LOW]: DB Transaction untuk Buy Ticket
 app.post(
   "/api/shop/buy-ticket",
@@ -1295,36 +1278,39 @@ app.post(
 );
 
 app.post("/api/habits/reorder", authenticateUser, async (req, res) => {
-  try {
-    const { habitIds } = req.body;
-    const userId = req.userId;
+  const { habitIds } = req.body;
+  const userId = req.userId;
 
-    if (!Array.isArray(habitIds)) {
-      return res.status(400).json({ error: "habitIds harus berupa array." });
+  if (!Array.isArray(habitIds)) {
+    return res.status(400).json({ error: "habitIds harus berupa array." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    for (let index = 0; index < habitIds.length; index++) {
+      await client.query(
+        "UPDATE habits SET sort_order = $1 WHERE id = $2 AND user_id = $3",
+        [index, habitIds[index], userId],
+      );
     }
 
-    await Promise.all(
-      habitIds.map((id, index) =>
-        pool.query(
-          "UPDATE habits SET sort_order = $1 WHERE id = $2 AND user_id = $3",
-          [index, id, userId],
-        ),
-      ),
-    );
-
-    const updatedHabits = await pool.query(
+    const updatedHabits = await client.query(
       "SELECT * FROM habits WHERE user_id = $1 ORDER BY sort_order ASC, id ASC",
       [userId],
     );
 
+    await client.query("COMMIT");
     res.json({ habits: updatedHabits.rows });
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error("Reorder habits error:", err.message);
     res.status(500).json({ error: "Server error saat reorder habits." });
+  } finally {
+    client.release();
   }
 });
-
-const SHIELD_PRICE = 120;
 
 // FIX [LOW]: DB Transaction untuk Buy Shield
 app.post("/api/shop/buy-shield", authenticateUser, async (req, res) => {

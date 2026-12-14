@@ -29,7 +29,7 @@ const BANNER_TYPE = {
   ssr_matrix: "LIMITED",
   ssr_starforge: "STANDARD",
   ssr_notepad: "STANDARD",
-  shop_crown: "LIMITED",
+  shop_crown: "SHOP",
 };
 
 const CATEGORIES = [
@@ -255,7 +255,7 @@ const Inventory = ({ userData, equipItem, unequipItem, setShowItemIndex }) => {
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {visibleItems.map((itemId) => {
                   const rank = getRank(itemId);
-                  const style = RARITY_STYLE[rank];
+                  const style = RARITY_STYLE[rank] || RARITY_STYLE.R;
                   const bannerType = BANNER_TYPE[itemId];
                   const isExclusive =
                     itemId === "shop_aurora" || itemId === "shop_crown";

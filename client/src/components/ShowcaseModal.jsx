@@ -44,10 +44,14 @@ const ShowcaseModal = ({ isOpen, onClose, userData, equippedCosmetics }) => {
             ? "text-[#1e720f] font-black"
             : "text-white font-bold";
 
-  const handleCopyUID = () => {
-    navigator.clipboard.writeText(userData?.id?.toString() || "");
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyUID = async () => {
+    try {
+      await navigator.clipboard.writeText(userData?.id?.toString() || "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Gagal menyalin UID:", err);
+    }
   };
 
   const handleDownloadPNG = async () => {

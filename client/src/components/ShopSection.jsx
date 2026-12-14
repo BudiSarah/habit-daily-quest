@@ -23,6 +23,8 @@ const ITEM_ICON = {
   sr_dark: "🌙",
   sr_gold: "👑",
   ssr_matrix: "👾",
+  ssr_starforge: "✨",
+  ssr_notepad: "📝",
   shop_aurora: "🌌",
   shop_crown: "💎",
 };
@@ -39,15 +41,21 @@ const ShopSection = ({
   const [selectedRarities, setSelectedRarities] = useState(["All"]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [shards, setShards] = useState(0);
+  const [shards, setShards] = useState(userData?.shards || 0);
   const [items, setItems] = useState([]);
-  const [ticketPrice, setTicketPrice] = useState(150);
-  const [shieldPrice, setShieldPrice] = useState(200);
+  const [ticketPrice, setTicketPrice] = useState(60);
+  const [shieldPrice, setShieldPrice] = useState(120);
   const [loading, setLoading] = useState(true);
   const [redeeming, setRedeeming] = useState(null);
   const [buyingShield, setBuyingShield] = useState(false);
 
   const shieldOwned = userData?.streak_shield || 0;
+
+  useEffect(() => {
+    if (typeof userData?.shards === "number") {
+      setShards(userData.shards);
+    }
+  }, [userData?.shards]);
 
   useEffect(() => {
     setLoading(true);

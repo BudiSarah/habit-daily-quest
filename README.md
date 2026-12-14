@@ -19,31 +19,45 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
 
 1. Clone repositori ini ke komputer lokalmu.
 2. **Setup Backend:**
-   * Masuk ke folder server dan instal driver database serta dependensi yang diperlukan:
-     ```bash
-     npm install pg cors dotenv express
-     ```
-   * Buat file `.env` di root folder backend dan masukkan kredensial PostgreSQL kamu:
-     ```env
-     DATABASE_URL=string_koneksi_postgresql_kamu
-     PORT=5000
-     ```
-3. **Setup Frontend:**
-   * Masuk ke folder client dan instal dependensi UI (framework Tailwind CSS v4 sudah langsung termasuk di dalamnya):
+   * Masuk ke folder `server` dan instal seluruh dependensi (`express`, `pg`, `cors`, `dotenv`, `@supabase/supabase-js`, `express-rate-limit`):
      ```bash
      npm install
+     ```
+   * Buat file `.env` di folder `server/` dan masukkan kredensial PostgreSQL serta Supabase kamu:
+     ```env
+     PORT=5000
+     DATABASE_URL=string_koneksi_postgresql_kamu
+     SUPABASE_URL=https://your-project.supabase.co
+     SUPABASE_ANON_KEY=your_supabase_anon_key
+     SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+     ```
+3. **Setup Frontend:**
+   * Masuk ke folder `client` dan instal dependensi UI (framework Tailwind CSS v4 sudah langsung termasuk di dalamnya):
+     ```bash
+     npm install
+     ```
+   * Buat file `.env` di folder `client/`:
+     ```env
+     VITE_SUPABASE_URL=https://your-project.supabase.co
+     VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+     VITE_API_URL=http://localhost:5000
      ```
 
 ### Executing program
 
 1. Jalankan client:
-  ```
+   ```bash
    npm run dev
-  ```
+   ```
 2. Jalankan server:
-  ```
-   node server.js
-  ```
+   ```bash
+   npm start
+   ```
+3. Jalankan unit test backend (Jest + Supertest dengan mock DB & Auth):
+   ```bash
+   cd server
+   npm test -- --coverage
+   ```
 <!-- ## Help
 
 Any advise for common problems or issues.

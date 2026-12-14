@@ -96,7 +96,7 @@ function App() {
 
   const addNotification = useCallback(
     (title, message, type = "success", duration = 3000) => {
-      const id = Date.now();
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notification = { id, title, message, type };
       setNotifications((prev) => [...prev, notification]);
       if (duration > 0) {
@@ -232,7 +232,7 @@ function App() {
 
   const authFetch = (url, options = {}) => {
     if (!session?.access_token) {
-      return Promise.reject(new Error("Not authenticated"));
+      return Promise.reject(new Error("Sesi tidak aktif. Silakan login ulang."));
     }
     return fetch(url, {
       ...options,
@@ -288,14 +288,7 @@ function App() {
       level: predictedLevelUp ? currentLevel + 1 : currentLevel,
     }));
 
-    if (predictedLevelUp) setTimeout(() => playSound("level_up"), 100);
-
-    // Satu notifikasi saja; jika server memang naik level, pesannya diganti.
-    showSuccess(
-      "Quest Complete!",
-      `+${earnedGems} Gems, +${earnedExp} XP`,
-      3000,
-    );
+    showSuccess("Quest Complete!", `+${earnedGems} Gems, +${earnedExp} XP`, 3000);
 
     authFetch(`${API_URL}/api/habits/${habitId}/complete`, { method: "POST" })
       .then((res) => res.json())
@@ -314,12 +307,8 @@ function App() {
         setHabits(data.habits);
 
         if (data.user.level > oldLevel) {
-          // Ganti notifikasi "Quest Complete" dengan Level Up (hanya satu)
-          showSuccess(
-            "Level Up!",
-            `You reached level ${data.user.level}! (+${data.rewardInfo?.earnedGems ?? earnedGems} Gems, +${data.rewardInfo?.earnedExp ?? earnedExp} XP)`,
-            3000,
-          );
+          setTimeout(() => playSound("level_up"), 100);
+          showLevelUp(data.user.level);
         }
       })
       .catch(() => {
@@ -547,17 +536,23 @@ function App() {
   const FONT_ITEMS = ["r_pink", "sr_gold", "shop_crown"];
 
   const equipItem = (itemId) => {
-    const prev = userData;
-    const isTheme = THEME_ITEMS.includes(itemId);
-    const isBorder = itemId === "r_blue";
-    const isFont = FONT_ITEMS.includes(itemId);
+    const previousEquipped = {
+      equipped_theme: userData.equipped_theme,
+      equipped_border: userData.equipped_border,
+      equipped_font: userData.equipped_font,
+    };
 
-    setUserData((prev) => ({
-      ...prev,
-      equipped_theme: isTheme ? itemId : prev.equipped_theme,
-      equipped_border: isBorder ? itemId : prev.equipped_border,
-      equipped_font: isFont ? itemId : prev.equipped_font,
-    }));
+    setUserData((prev) => {
+      const isTheme = THEME_ITEMS.includes(itemId);
+      const isBorder = itemId === "r_blue";
+      const isFont = FONT_ITEMS.includes(itemId);
+      return {
+        ...prev,
+        equipped_theme: isTheme ? itemId : prev.equipped_theme,
+        equipped_border: isBorder ? itemId : prev.equipped_border,
+        equipped_font: isFont ? itemId : prev.equipped_font,
+      };
+    });
 
     authFetch(`${API_URL}/api/gacha/equip`, {
       method: "POST",
@@ -568,27 +563,33 @@ function App() {
       .then((data) => {
         if (data.error) {
           alert(data.error);
-          setUserData(prev); // revert kalau server menolak
+          setUserData((prev) => ({ ...prev, ...previousEquipped }));
         }
       })
       .catch((err) => {
         console.error("Error equipping:", err);
-        setUserData(prev);
+        setUserData((prev) => ({ ...prev, ...previousEquipped }));
       });
   };
 
   const unequipItem = (itemId) => {
-    const prev = userData;
-    const isTheme = THEME_ITEMS.includes(itemId);
-    const isBorder = itemId === "r_blue";
-    const isFont = FONT_ITEMS.includes(itemId);
+    const previousEquipped = {
+      equipped_theme: userData.equipped_theme,
+      equipped_border: userData.equipped_border,
+      equipped_font: userData.equipped_font,
+    };
 
-    setUserData((prev) => ({
-      ...prev,
-      equipped_theme: isTheme ? null : prev.equipped_theme,
-      equipped_border: isBorder ? null : prev.equipped_border,
-      equipped_font: isFont ? null : prev.equipped_font,
-    }));
+    setUserData((prev) => {
+      const isTheme = THEME_ITEMS.includes(itemId);
+      const isBorder = itemId === "r_blue";
+      const isFont = FONT_ITEMS.includes(itemId);
+      return {
+        ...prev,
+        equipped_theme: isTheme ? null : prev.equipped_theme,
+        equipped_border: isBorder ? null : prev.equipped_border,
+        equipped_font: isFont ? null : prev.equipped_font,
+      };
+    });
 
     authFetch(`${API_URL}/api/gacha/unequip`, {
       method: "POST",
@@ -599,12 +600,12 @@ function App() {
       .then((data) => {
         if (data.error) {
           alert(data.error);
-          setUserData(prev);
+          setUserData((prev) => ({ ...prev, ...previousEquipped }));
         }
       })
       .catch((err) => {
         console.error("Error unequipping:", err);
-        setUserData(prev);
+        setUserData((prev) => ({ ...prev, ...previousEquipped }));
       });
   };
 

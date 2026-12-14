@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient";
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export default function LoginPage({
   onLogin,
   apiUrl,
@@ -22,33 +20,22 @@ export default function LoginPage({
     setError("");
 
     try {
-      const trimmedIdentifier = identifier.trim();
-      let emailToUse = trimmedIdentifier;
-
-      // Kalau input BUKAN format email, anggap itu username -> lookup email-nya dulu
-      if (!EMAIL_REGEX.test(trimmedIdentifier)) {
-        const res = await fetch(
-          `${apiUrl}/api/auth/lookup-email?username=${encodeURIComponent(trimmedIdentifier)}`,
-        );
-        const lookupData = await res.json();
-
-        if (!res.ok) {
-          // Samain pesan errornya sama kayak wrong password,
-          // biar gak jadi celah buat nebak-nebak username yang valid
-          throw new Error("Email/Username or password is incorrect.");
-        }
-
-        emailToUse = lookupData.email;
-      }
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: emailToUse,
-        password,
+      const res = await fetch(`${apiUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
+      const data = await res.json();
 
-      if (error) {
+      if (!res.ok || !data.session) {
         throw new Error("Email/Username or password is incorrect.");
       }
+
+      // Sync Supabase client session so token refresh and persistence still work
+      await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
 
       onLogin(data.session);
     } catch (err) {
