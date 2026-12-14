@@ -76,12 +76,33 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
    cd server
    npm test -- --coverage
    ```
-<!-- ## Help
 
-Any advise for common problems or issues.
+## Custom Authentication & Deployment
+
+Autentikasi sudah tidak memakai Supabase. Server menegakkan sesi berbasis cookie HTTP-only + JWT akses singkat dan refresh token rotasi (hash di PostgreSQL).
+
+- Alur: `register` / `login` (email atau username) → cookie `gambit_access_token` (singkat, default 900s) & `gambit_refresh_token` (30 hari, di-hash SHA-256 di `auth_sessions`). `refresh` memutar token; penggunaan token refresh yang sudah di-revoke membatalkan seluruh keluarga sesi. `logout` membatalkan sesi aktif dan menghapus cookie.
+- Password disimpan dengan `bcryptjs`. Lupa password: `forgot-password` selalu menjawab generik (anti-enumerasi), membuat token sekali pakai (di-hash, TTL `PASSWORD_RESET_TTL_SECONDS`), dan mengirim tautan lewat SMTP (atau dicetak ke log/file di dev). `reset-password` menerima `{ token, newPassword }` di body, memperbarui password, menandai token dipakai, dan membatalkan semua sesi.
+- Kunci: `JWT_ACCESS_SECRET`, `SESSION_SECRET`, `DATABASE_URL` (dan opsional `DATABASE_SSL_CA`) hanya di sisi server — jangan beri prefix `VITE_`.
+- Kode auth terpisah di `server/auth/` (password, tokens, cookies, middleware, refresh, sanitize, validation, mail) dan rute di `server/routes/auth.js`.
+- Akun demo (`demo@gambit.local` / `Dem0Pass!23`) hanya dibuat oleh `npm run db:seed` saat `NODE_ENV !== "production"`.
+
+### Deployment (Vercel, single project)
+
+- `vercel.json` menjalankan client (Vite) dan server (Express) sebagai services di dalam satu project, dengan rewrite same-origin `/api/(.*)` → service `server`. Karena begitu, cookie bersifat same-origin dan cocok dengan `SameSite=Lax`.
+- CSP tidak lagi merujuk ke domain Supabase (`connect-src 'self'` + vercel insights).
+- Set variabel di lingkungan Vercel untuk service `server` (bukan client): `DATABASE_URL`, `JWT_ACCESS_SECRET`, `SESSION_SECRET`, `APP_ORIGIN`, `COOKIE_SECURE=true`, dan `SMTP_*` bila dipakai.
+
+### Migration & seed
+
+```bash
+cd server
+npm run db:migrate   # terapkan server/db/migrations/*.sql secara berurutan, transaksional
+npm run db:seed      # tambahkan banner contoh + (non-prod) akun demo
 ```
-command to run if program contains helper info
-``` -->
+
+Migranasi dibuat untuk PostgreSQL 14+ (termasuk Azure Database for PostgreSQL Flexible Server). Aktifkan SSL (`sslmode=require`); jika verifikasi sertifikat meminta CA, isi `DATABASE_SSL_CA`. Di development, SSL verifikasi dinonaktifkan.
+
 
 ## Authors
 
