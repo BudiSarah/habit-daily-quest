@@ -2,8 +2,6 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") }
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
-const { Pool } = require("pg");
-const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -123,25 +121,20 @@ app.use((req, res, next) => {
 app.use(express.json());
 
 // ==========================================
-// DATABASE & SUPABASE AUTH CONFIGURATION
+// DATABASE & AUTH CONFIGURATION
 // ==========================================
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-});
+const { createPool } = require("./db/pool");
 
-const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const supabaseAnonKey =
-  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const pool = createPool();
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error("❌ ERROR: Supabase URL atau Anon Key tidak ditemukan!");
+const REQUIRED_ENV = ["DATABASE_URL", "JWT_ACCESS_SECRET", "SESSION_SECRET"];
+const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name]);
+if (missingEnv.length > 0) {
+  console.error(
+    `❌ ERROR: Environment variabel wajib tidak ditemukan: ${missingEnv.join(", ")}`,
+  );
   process.exit(1);
 }
-
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey);
 
 pool.connect((err, client, release) => {
   if (err) return console.error("❌ Error acquiring client", err.stack);
@@ -1395,9 +1388,20 @@ app.post("/api/shop/buy-shield", authenticateUser, async (req, res) => {
 // SERVER INITIALIZATION
 // ==========================================
 if (process.env.NODE_ENV !== "production" || !process.env.VERCEL) {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`${signal} received, shutting down...`);
+    server.close(async () => {
+      await pool.end();
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 module.exports = app;

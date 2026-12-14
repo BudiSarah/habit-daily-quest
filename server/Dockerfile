@@ -1,12 +1,12 @@
-# Use Node.js 18
-FROM node:18-alpine
+# Use Node.js 20
+FROM node:20-alpine
 
 # Set the working directory inside the container
 WORKDIR /app
 
-# Copy package files and install dependencies
+# Copy package files and install production dependencies deterministically
 COPY package*.json ./
-RUN npm install
+RUN npm ci --omit=dev
 
 # Copy the rest of your backend code
 COPY . .
@@ -14,5 +14,5 @@ COPY . .
 # Expose the port your app runs on
 EXPOSE 5000
 
-# Command to start your server
+# Graceful shutdown: server.js handles SIGTERM/SIGINT and closes the pool.
 CMD ["npm", "start"]

@@ -1,7 +1,7 @@
 # Plan: Replace Supabase Auth with Custom Auth on Azure PostgreSQL
 
-Status: draft — awaiting implementation
-Branch: `feat/custom-auth-azure-postgres` (to be created from `main`)
+Status: implemented through Batch 1 (schema/migration/seed), committed on branch `feat/custom-auth-azure-postgres`. Batches 2+ pending.
+Branch: `feat/custom-auth-azure-postgres` (created from `main`)
 
 ## Decisions (locked)
 
@@ -222,7 +222,7 @@ Do not expose database credentials, JWT secrets, session secrets, or SMTP creden
 ## Implementation batches
 
 - **Batch 0 — Branch & baseline.** Create branch; freeze `main`; record endpoint/auth contract; run `npm test` (24/24 baseline).
-- **Batch 1 — Schema & migration.** Rewrite `001_initial_schema.sql` (drop `supabase_uid`/RLS/policies; add users columns, `auth_sessions`, `password_reset_tokens`); `migrate.js` (remove Supabase-role grants, shared SSL); `seed.js` (advisory lock, idempotent banner, non-prod demo user); keep `001_initial_seed.sql` banner.
+- **Batch 1 — Schema & migration (DONE, committed).** Rewrite `001_initial_schema.sql` (drop `supabase_uid`/RLS/policies; add users columns, `auth_sessions`, `password_reset_tokens`); `migrate.js` (remove Supabase-role grants, shared SSL via `db/pool.js`); `seed.js` (advisory lock, idempotent banner, non-prod demo user via bcrypt); keep `001_initial_seed.sql` banner. Structural SQL validated (balanced parens, no Supabase references). Live migrate/seed apply pending a reachable PostgreSQL (Docker daemon was not startable in this environment — noted for verification).
 - **Batch 2 — Connection & runtime config.** `server.js` pool + env guard (no Supabase exit, no hard exit on missing Supabase); shared SSL helper across `server.js`/`migrate.js`/`seed.js`; `Dockerfile` (Node 20, `npm ci`, shutdown); `.env` (new vars, no Supabase); `README` update.
 - **Batch 3 — Auth core.** New `server/auth/`: `password.js` (bcryptjs), `tokens.js` (JWT sign/verify), `cookies.js` (set/clear), `middleware.js` (`authenticateUser` from cookie), `refresh.js` (rotate + reuse → revoke family), `mail.js` (SMTP or dev transport). Add deps (`bcryptjs`, JWT lib, `cookie-parser`); remove `@supabase/supabase-js`; update locks.
 - **Batch 4 — Auth routes.** New `server/routes/auth.js` mounted in `server.js`: register (transactional, constraint mapping, cookies), login (email/username, lockout, generic errors), me, refresh (rotation), logout (revoke + clear), forgot-password (generic + mail), reset-password (body token, transactional, revoke sessions). Update `sanitizeUser` and `authenticateUser`; remove all `supabase_uid` and `supabaseAdmin` logic; keep rate limiters/check-username.
