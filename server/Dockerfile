@@ -1,18 +1,18 @@
-# Use Node.js 20
-FROM node:20-alpine
+FROM node:20-alpine AS client-build
+WORKDIR /app/client
+COPY client/package*.json ./
+RUN npm ci
+COPY client/ ./
+RUN npm run build
 
-# Set the working directory inside the container
-WORKDIR /app
-
-# Copy package files and install production dependencies deterministically
-COPY package*.json ./
+FROM node:20-alpine AS app
+ENV NODE_ENV=production
+ENV PORT=5000
+WORKDIR /app/server
+COPY server/package*.json ./
 RUN npm ci --omit=dev
+COPY server/ ./
+COPY --from=client-build /app/client/dist ../client/dist
 
-# Copy the rest of your backend code
-COPY . .
-
-# Expose the port your app runs on
 EXPOSE 5000
-
-# Graceful shutdown: server.js handles SIGTERM/SIGINT and closes the pool.
 CMD ["npm", "start"]

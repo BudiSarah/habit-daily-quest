@@ -3,10 +3,33 @@ const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const cookieParser = require("cookie-parser");
+const fs = require("fs");
+const path = require("path");
 const { sanitizeUser } = require("./auth/sanitize");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const CLIENT_DIST_DIR = path.resolve(__dirname, "../client/dist");
+const CLIENT_INDEX = path.join(CLIENT_DIST_DIR, "index.html");
+const SERVE_CLIENT = process.env.NODE_ENV === "production" && !process.env.VERCEL;
+
+app.use((req, res, next) => {
+  res.set({
+    "Content-Security-Policy":
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.vercel-insights.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  });
+  if (process.env.NODE_ENV === "production") {
+    res.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains; preload",
+    );
+  }
+  next();
+});
 
 // ==========================================
 // RATE LIMITING CONFIGURATION
@@ -306,6 +329,9 @@ const COSMETIC_POOL = [
 ];
 
 app.get("/", (req, res) => {
+  if (SERVE_CLIENT && fs.existsSync(CLIENT_INDEX)) {
+    return res.sendFile(CLIENT_INDEX);
+  }
   res.status(200).json({ message: "🚀 Backend is alive and running!" });
 });
 
@@ -1362,6 +1388,17 @@ app.post("/api/shop/buy-shield", authenticateUser, async (req, res) => {
 // ==========================================
 // SERVER INITIALIZATION
 // ==========================================
+if (SERVE_CLIENT) {
+  app.use(express.static(CLIENT_DIST_DIR));
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (!fs.existsSync(CLIENT_INDEX)) return next();
+    res.sendFile(CLIENT_INDEX, (err) => {
+      if (err) next(err);
+    });
+  });
+}
+
 if (process.env.NODE_ENV !== "production" || !process.env.VERCEL) {
   const server = app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
