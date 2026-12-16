@@ -4,6 +4,7 @@
   "private": true,
   "description": "Functional E2E (Playwright) and Performance/Load (k6) test suite for Gambit",
   "scripts": {
+    "test:live": "k6 run live.js",
     "test:e2e": "playwright test functional-e2e.spec.js --reporter=list,html",
     "test:perf:k6": "k6 run performance-test.js"
   },

@@ -1,0 +1,691 @@
+{
+  "host": "https://habit-daily-quest-phi.vercel.app",
+  "ended": "2026-12-16T14:11:40.149Z",
+  "root_group": {
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [
+      {
+        "name": "awal_home HTML Gambit memuat elemen root",
+        "path": "::awal_home HTML Gambit memuat elemen root",
+        "id": "573707ec099f08e4dd47dbac44af66ba",
+        "passes": 5,
+        "fails": 0
+      },
+      {
+        "name": "awal_db status connected",
+        "path": "::awal_db status connected",
+        "id": "6972f323e538900c4bcc4c03c089541b",
+        "passes": 5,
+        "fails": 0
+      },
+      {
+        "name": "awal_banner Status dan isi banner konsisten",
+        "path": "::awal_banner Status dan isi banner konsisten",
+        "id": "70a18287e4b70ff296d13eef95924b93",
+        "passes": 5,
+        "fails": 0
+      },
+      {
+        "path": "::awal_guest Tamu ditolak dengan pesan sesi tidak ditemukan",
+        "id": "64441c1276bf95424fbdf56c2e8517ec",
+        "passes": 5,
+        "fails": 0,
+        "name": "awal_guest Tamu ditolak dengan pesan sesi tidak ditemukan"
+      },
+      {
+        "path": "::bersama_home HTML Gambit memuat elemen root",
+        "id": "cddbaa64fda217f21aac0ee92de90e1e",
+        "passes": 15,
+        "fails": 0,
+        "name": "bersama_home HTML Gambit memuat elemen root"
+      },
+      {
+        "passes": 15,
+        "fails": 0,
+        "name": "bersama_db status connected",
+        "path": "::bersama_db status connected",
+        "id": "efea88e19a083ea44edae8600ef7d673"
+      },
+      {
+        "id": "1e19d58a042789466c72f45e00fa511f",
+        "passes": 15,
+        "fails": 0,
+        "name": "bersama_banner Status dan isi banner konsisten",
+        "path": "::bersama_banner Status dan isi banner konsisten"
+      },
+      {
+        "name": "bersama_guest Tamu ditolak dengan pesan sesi tidak ditemukan",
+        "path": "::bersama_guest Tamu ditolak dengan pesan sesi tidak ditemukan",
+        "id": "7e44e641dc973a0a53203a2dd3578778",
+        "passes": 15,
+        "fails": 0
+      }
+    ],
+    "name": ""
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "med",
+      "p(95)",
+      "max"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdErrTTY": true,
+    "testRunDurationMs": 66332.8014,
+    "isStdOutTTY": true
+  },
+  "metrics": {
+    "http_req_waiting": {
+      "contains": "time",
+      "values": {
+        "avg": 70.31446249999995,
+        "med": 53.2645,
+        "p(95)": 110.48280999999999,
+        "max": 988.2859
+      },
+      "type": "trend"
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 110.49834499999999,
+        "max": 988.2859,
+        "avg": 71.54719874999999,
+        "med": 53.690349999999995
+      }
+    },
+    "bersama_db_valid": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 15
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_guest_valid": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 15,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_banner_count": {
+      "values": {
+        "count": 15,
+        "rate": 0.22613246664417225
+      },
+      "thresholds": {
+        "count==15": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "bersama_db_error": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 15
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_db_count": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 15,
+        "rate": 0.22613246664417225
+      },
+      "thresholds": {
+        "count==15": {
+          "ok": true
+        }
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0.301509955525563,
+        "count": 20
+      }
+    },
+    "bersama_guest_error": {
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 15
+      }
+    },
+    "http_reqs": {
+      "values": {
+        "count": 80,
+        "rate": 1.206039822102252
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "bersama_home_ms": {
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 29.7743,
+        "p(95)": 56.31767999999998,
+        "max": 69.0189,
+        "avg": 36.83962666666666
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 2.7607862499999998,
+        "med": 0,
+        "p(95)": 0,
+        "max": 86.2708
+      }
+    },
+    "awal_home_valid": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 5
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_db_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 75.56043333333335,
+        "med": 57.2431,
+        "p(95)": 150.7520399999998,
+        "max": 274.5252
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration{expected_response:true}": {
+      "contains": "time",
+      "values": {
+        "avg": 71.54719874999999,
+        "med": 53.690349999999995,
+        "p(95)": 110.49834499999999,
+        "max": 988.2859
+      },
+      "type": "trend"
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 16.5271,
+        "avg": 1.1285687500000003,
+        "med": 0.504,
+        "p(95)": 3.832404999999996
+      }
+    },
+    "awal_banner_count": {
+      "thresholds": {
+        "count==5": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.07537748888139074
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 3,
+        "min": 3,
+        "max": 3
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 4211.3676,
+        "p(95)": 4569.48015,
+        "max": 5612.7027,
+        "avg": 4317.263349999999
+      }
+    },
+    "awal_db_ms": {
+      "contains": "time",
+      "values": {
+        "max": 988.2859,
+        "avg": 242.87396000000004,
+        "med": 60.7406,
+        "p(95)": 802.8040999999998
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      },
+      "type": "trend"
+    },
+    "awal_home_count": {
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.07537748888139074
+      },
+      "thresholds": {
+        "count==5": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 7.16159625,
+        "med": 0,
+        "p(95)": 0,
+        "max": 423.3299
+      }
+    },
+    "awal_guest_error": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 5
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "awal_banner_error": {
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 5
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "bersama_banner_valid": {
+      "contains": "default",
+      "values": {
+        "passes": 15,
+        "fails": 0,
+        "rate": 1
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "http_req_failed": {
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 80
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "awal_home_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 39.23814,
+        "med": 32.6963,
+        "p(95)": 52.7059,
+        "max": 54.0199
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 8450,
+        "rate": 127.38795620955035
+      }
+    },
+    "bersama_home_valid": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 15,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "awal_db_count": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.07537748888139074
+      },
+      "thresholds": {
+        "count==5": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_banner_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 77.23730666666667,
+        "med": 64.1273,
+        "p(95)": 128.94627999999994,
+        "max": 172.3173
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "values": {
+        "avg": 0.72907125,
+        "med": 0,
+        "p(95)": 0,
+        "max": 43.32
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "bersama_home_error": {
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 15
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 80,
+        "fails": 0
+      }
+    },
+    "awal_banner_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 72.1081,
+        "avg": 63.16547999999999,
+        "med": 60.6289,
+        "p(95)": 70.23761999999999
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "awal_guest_valid": {
+      "values": {
+        "rate": 1,
+        "passes": 5,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "awal_banner_valid": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "passes": 5,
+        "fails": 0,
+        "rate": 1
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_guest_count": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 15,
+        "rate": 0.22613246664417225
+      },
+      "thresholds": {
+        "count==15": {
+          "ok": true
+        }
+      }
+    },
+    "bersama_guest_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 53.887679999999996,
+        "med": 49.2208,
+        "p(95)": 97.12801999999999,
+        "max": 108.5978
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_sending": {
+      "contains": "time",
+      "values": {
+        "max": 1.0524,
+        "avg": 0.1041675,
+        "med": 0,
+        "p(95)": 0.5349799999999999
+      },
+      "type": "trend"
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "max": 3,
+        "value": 3,
+        "min": 0
+      }
+    },
+    "awal_guest_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 68.90246,
+        "med": 59.7729,
+        "p(95)": 106.01032,
+        "max": 113.1516
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      }
+    },
+    "awal_home_error": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 5
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "awal_guest_count": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.07537748888139074
+      },
+      "thresholds": {
+        "count==5": {
+          "ok": true
+        }
+      }
+    },
+    "awal_db_error": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 5
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "rate": 932.7210474183291,
+        "count": 61870
+      }
+    },
+    "bersama_home_count": {
+      "thresholds": {
+        "count==15": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 15,
+        "rate": 0.22613246664417225
+      }
+    },
+    "awal_db_valid": {
+      "values": {
+        "rate": 1,
+        "passes": 5,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "bersama_banner_error": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 15
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    }
+  }
+}
