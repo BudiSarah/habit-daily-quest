@@ -1,0 +1,38 @@
+{
+  "target": "https://gambit-web-171225.azurewebsites.net",
+  "ended": "2026-12-17T14:37:44.172Z",
+  "rows": [
+    {
+      "path": "/",
+      "label": "HTML Gambit atau pesan Express",
+      "expected": 200,
+      "status": 200,
+      "ms": 78.6617,
+      "result": "Lulus"
+    },
+    {
+      "path": "/api/health/db",
+      "label": "Database terhubung",
+      "expected": 200,
+      "status": 200,
+      "ms": 87.0325,
+      "result": "Lulus"
+    },
+    {
+      "path": "/api/banner/limited-status",
+      "label": "Status dan isi banner konsisten",
+      "expected": 200,
+      "status": 200,
+      "ms": 42.5909,
+      "result": "Lulus"
+    },
+    {
+      "path": "/api/dashboard",
+      "label": "Tamu ditolak",
+      "expected": 401,
+      "status": 401,
+      "ms": 33.1246,
+      "result": "Lulus"
+    }
+  ]
+}

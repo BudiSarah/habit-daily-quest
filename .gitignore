@@ -29,6 +29,7 @@ node_modules/
 # environment variables
 .env
 .env.vercel
+env.vercel*
 .env.local
 .env.*.local
 

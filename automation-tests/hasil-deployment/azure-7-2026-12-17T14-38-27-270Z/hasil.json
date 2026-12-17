@@ -1,0 +1,46 @@
+{
+  "started": "2026-12-17T14:38:27.270Z",
+  "plan": [
+    1
+  ],
+  "results": [
+    {
+      "base": "https://gambit-web-171225.azurewebsites.net",
+      "vus": 1,
+      "seconds": 4.3195653,
+      "visits": 1,
+      "requests": 7,
+      "reads": 3,
+      "valid": 3,
+      "failures": 0,
+      "httpErrors": 0,
+      "latency": {
+        "avg": 47.66310000000001,
+        "med": 46.4303,
+        "p(95)": 55.827110000000005,
+        "max": 56.8712
+      },
+      "routes": {
+        "dashboard": {
+          "avg": 56.8712,
+          "med": 56.8712,
+          "p(95)": 56.8712,
+          "max": 56.8712
+        },
+        "activity": {
+          "p(95)": 39.6878,
+          "max": 39.6878,
+          "avg": 39.6878,
+          "med": 39.6878
+        },
+        "rank": {
+          "avg": 46.4303,
+          "med": 46.4303,
+          "p(95)": 46.4303,
+          "max": 46.4303
+        }
+      },
+      "ok": true
+    }
+  ]
+}

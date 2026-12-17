@@ -1,0 +1,87 @@
+{
+  "started": "2026-12-17T14:57:37.046Z",
+  "base": "https://gambit-web-171225.azurewebsites.net",
+  "rows": [
+    {
+      "id": "TC-06",
+      "name": "Login dan cookie",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-08",
+      "name": "Password salah",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-16",
+      "name": "Data dashboard",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-17",
+      "name": "Tambah quest",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-18",
+      "name": "Nama tidak valid",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-19",
+      "name": "Reward dan kenaikan level",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-21",
+      "name": "Penyelesaian ganda",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-24",
+      "name": "Hapus quest",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-25",
+      "name": "Hard pity standar",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-26",
+      "name": "Gems kurang",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-28",
+      "name": "Pasang dan lepas border",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-30",
+      "name": "Redeem berhasil dan shards kurang",
+      "status": "Belum diuji"
+    },
+    {
+      "id": "TC-32",
+      "name": "Data aktivitas",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-33",
+      "name": "Peringkat dan pencarian",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-34",
+      "name": "Profil pemain lain",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-36",
+      "name": "Koneksi database",
+      "status": "Lulus"
+    }
+  ],
+  "requests": 24
+}

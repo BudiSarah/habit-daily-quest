@@ -1,0 +1,31 @@
+{
+  "started": "2026-12-17T08:44:26.772Z",
+  "local": false,
+  "phases": [
+    "publik"
+  ],
+  "results": [
+    {
+      "phase": "publik",
+      "base": "https://gambit-web-171225.azurewebsites.net",
+      "concurrent": 1,
+      "html": false,
+      "seconds": 0.1277257,
+      "requests": 1,
+      "httpErrors": 1,
+      "rows": [
+        {
+          "key": "home",
+          "n": 1,
+          "passed": 0,
+          "p(95)": 0,
+          "max": 0,
+          "avg": 0,
+          "med": 0
+        }
+      ],
+      "ok": false
+    }
+  ],
+  "run": "a766f954d"
+}

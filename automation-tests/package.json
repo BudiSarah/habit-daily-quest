@@ -2,13 +2,13 @@
   "name": "gambit-automation-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "Functional E2E (Playwright) and Performance/Load (k6) test suite for Gambit",
+  "description": "PPPL Gambit | k6 Azure App Service",
   "scripts": {
-    "test:live": "k6 run live.js",
-    "test:e2e": "playwright test functional-e2e.spec.js --reporter=list,html",
-    "test:perf:k6": "k6 run performance-test.js"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.50.0"
+    "check:azure:db": "node check-azure-db.cjs --health-only",
+    "test:azure:smoke": "k6 run --no-usage-report azure-smoke.js",
+    "test:azure:16": "node azure-functional.cjs",
+    "test:azure:7": "node azure-stages.cjs",
+    "check:azure:accounts": "node check-accounts.cjs",
+    "test:azure:concurrent": "node azure-stages.cjs --concurrent"
   }
 }
