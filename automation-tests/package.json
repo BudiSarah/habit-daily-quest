@@ -4,8 +4,10 @@
   "private": true,
   "description": "PPPL Gambit | k6 Azure App Service",
   "scripts": {
+    "test:azure:all": "node azure-suite.cjs",
     "check:azure:db": "node check-azure-db.cjs --health-only",
     "test:azure:smoke": "k6 run --no-usage-report azure-smoke.js",
+    "test:azure:12": "node azure-functional.cjs --standard",
     "test:azure:16": "node azure-functional.cjs",
     "test:azure:7": "node azure-stages.cjs",
     "check:azure:accounts": "node check-accounts.cjs",

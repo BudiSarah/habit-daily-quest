@@ -1,0 +1,125 @@
+{
+  "started": "2026-12-17T15:33:19.143Z",
+  "base": "https://gambit-web-171225.azurewebsites.net",
+  "rows": [
+    {
+      "id": "TC-06",
+      "name": "Login dan cookie",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-08",
+      "name": "Password salah",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-16",
+      "name": "Data dashboard",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-17",
+      "name": "Tambah quest",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-18",
+      "name": "Nama tidak valid",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-19A",
+      "name": "Selesaikan quest dan periksa reward sesuai tier",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-24",
+      "name": "Hapus quest",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-25A",
+      "name": "Gacha standar, biaya 50 gems dan item atau shards",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-32",
+      "name": "Data aktivitas",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-33",
+      "name": "Peringkat dan pencarian",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-34",
+      "name": "Profil pemain lain",
+      "status": "Lulus"
+    },
+    {
+      "id": "TC-36",
+      "name": "Koneksi database",
+      "status": "Lulus"
+    }
+  ],
+  "timings": [
+    {
+      "key": "login",
+      "name": "Login",
+      "reference": "TC-06",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 1097.8345,
+      "waitingMs": 1097.8345
+    },
+    {
+      "key": "create",
+      "name": "Tambah quest",
+      "reference": "TC-17",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 35.6164,
+      "waitingMs": 35.6164
+    },
+    {
+      "key": "complete",
+      "name": "Selesaikan quest",
+      "reference": "TC-19A",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 48.2004,
+      "waitingMs": 48.2004
+    },
+    {
+      "key": "delete",
+      "name": "Hapus quest",
+      "reference": "TC-24",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 40.0116,
+      "waitingMs": 40.0116
+    },
+    {
+      "key": "pull",
+      "name": "Gacha standar",
+      "reference": "TC-25A",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 52.0167,
+      "waitingMs": 52.0167
+    },
+    {
+      "key": "logout",
+      "name": "Logout",
+      "reference": "Pendukung",
+      "http": 200,
+      "status": "Lulus",
+      "durationMs": 32.5745,
+      "waitingMs": 32.5745
+    }
+  ],
+  "requests": 24,
+  "completed": true,
+  "totals": "12 Lulus | 0 Gagal | 0 Belum diuji | 0 Tanpa respons HTTP"
+}
