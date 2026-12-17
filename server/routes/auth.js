@@ -1,5 +1,6 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
+const { performance } = require("node:perf_hooks");
 
 const { createPool } = require("../db/pool");
 const pool = createPool();
@@ -22,6 +23,19 @@ const { sendResetEmail } = require("../auth/mail");
 const router = express.Router();
 
 const DISABLE_RATE_LIMIT = process.env.DISABLE_RATE_LIMIT === "true";
+const AUTH_TIMING_DIAGNOSTICS = process.env.AUTH_TIMING_DIAGNOSTICS === "true";
+
+function recordLoginTiming(startedAt, phases, outcome) {
+  if (!AUTH_TIMING_DIAGNOSTICS) return;
+  console.info(
+    JSON.stringify({
+      event: "auth_login_timing",
+      outcome,
+      ...phases,
+      totalMs: Number((performance.now() - startedAt).toFixed(2)),
+    }),
+  );
+}
 
 function makeLimiter(opts) {
   if (DISABLE_RATE_LIMIT) return (req, res, next) => next();
@@ -221,25 +235,39 @@ router.post("/register", registerLimiter, async (req, res) => {
 
 // POST /api/auth/login
 router.post("/login", authLimiter, async (req, res) => {
+  const startedAt = AUTH_TIMING_DIAGNOSTICS ? performance.now() : 0;
+  const phases = {};
   try {
     const { identifier, password } = req.body || {};
     if (!identifier || !password) {
+      recordLoginTiming(startedAt, phases, "invalid_input");
       return res
         .status(400)
         .json({ error: "Email/Username dan password wajib diisi!" });
     }
 
+    const lookupStartedAt = AUTH_TIMING_DIAGNOSTICS ? performance.now() : 0;
     const user = await findUserByIdentifier(identifier);
+    if (AUTH_TIMING_DIAGNOSTICS) {
+      phases.lookupMs = Number((performance.now() - lookupStartedAt).toFixed(2));
+    }
     if (!user) {
+      recordLoginTiming(startedAt, phases, "not_found");
       return res.status(400).json({ error: genericAuthError });
     }
 
     if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+      recordLoginTiming(startedAt, phases, "locked");
       return res.status(423).json({ error: "Akun terkunci. Coba lagi nanti." });
     }
 
+    const verifyStartedAt = AUTH_TIMING_DIAGNOSTICS ? performance.now() : 0;
     const valid = await verifyPassword(password, user.password_hash);
+    if (AUTH_TIMING_DIAGNOSTICS) {
+      phases.passwordVerifyMs = Number((performance.now() - verifyStartedAt).toFixed(2));
+    }
     if (!valid) {
+      const databaseStartedAt = AUTH_TIMING_DIAGNOSTICS ? performance.now() : 0;
       const newCount = user.failed_login_count + 1;
       if (newCount >= MAX_FAILED_LOGINS) {
         await pool.query(
@@ -249,15 +277,24 @@ router.post("/login", authLimiter, async (req, res) => {
             user.id,
           ],
         );
+        if (AUTH_TIMING_DIAGNOSTICS) {
+          phases.databaseMs = Number((performance.now() - databaseStartedAt).toFixed(2));
+        }
+        recordLoginTiming(startedAt, phases, "locked_after_failed_attempt");
         return res.status(423).json({ error: "Akun terkunci. Coba lagi nanti." });
       }
       await pool.query("UPDATE users SET failed_login_count = $1 WHERE id = $2", [
         newCount,
         user.id,
       ]);
+      if (AUTH_TIMING_DIAGNOSTICS) {
+        phases.databaseMs = Number((performance.now() - databaseStartedAt).toFixed(2));
+      }
+      recordLoginTiming(startedAt, phases, "invalid_password");
       return res.status(400).json({ error: genericAuthError });
     }
 
+    const databaseStartedAt = AUTH_TIMING_DIAGNOSTICS ? performance.now() : 0;
     // Success: reset counter, update last_login, issue session.
     await pool.query(
       "UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login = CURRENT_DATE WHERE id = $1",
@@ -281,11 +318,16 @@ router.post("/login", authLimiter, async (req, res) => {
     const userResult = await pool.query("SELECT * FROM users WHERE id = $1", [
       user.id,
     ]);
+    if (AUTH_TIMING_DIAGNOSTICS) {
+      phases.databaseMs = Number((performance.now() - databaseStartedAt).toFixed(2));
+    }
+    recordLoginTiming(startedAt, phases, "success");
     res.json({
       message: "Login sukses!",
       user: sanitizeUser(userResult.rows[0]),
     });
   } catch (err) {
+    recordLoginTiming(startedAt, phases, "error");
     console.error("Login Error:", err.message);
     res.status(500).json({ error: "Server error saat login." });
   }

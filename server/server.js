@@ -390,42 +390,27 @@ app.get("/api/dashboard", authenticateUser, async (req, res) => {
       [userId],
     );
 
-    const leaderboardResult = await pool.query(
-      `SELECT COUNT(*) as rank FROM users WHERE level > $1 OR (level = $1 AND exp > $2)`,
-      [user.level, user.exp || 0],
+    const statsResult = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM users WHERE level > $1 OR (level = $1 AND exp > $2)) AS leaderboard_rank,
+         (SELECT COUNT(*) FROM users) AS total_players,
+         (SELECT COUNT(*) FROM gacha_history WHERE user_id = $3) AS total_pulls,
+         (SELECT COUNT(*) FROM daily_activity WHERE user_id = $3 AND completed_count > 0) AS active_days,
+         (SELECT COALESCE(SUM(completed_count), 0) FROM daily_activity WHERE user_id = $3) AS total_quests_completed`,
+      [user.level, user.exp || 0, userId],
     );
-    const leaderboardRank = (parseInt(leaderboardResult.rows[0].rank) || 0) + 1;
-
-    const totalPlayersResult = await pool.query(
-      "SELECT COUNT(*) as total FROM users",
-    );
-    const totalPullsResult = await pool.query(
-      `SELECT COUNT(*) as total FROM gacha_history WHERE user_id = $1`,
-      [userId],
-    );
-    const activityResult = await pool.query(
-      `SELECT COUNT(*) as total FROM daily_activity WHERE user_id = $1 AND completed_count > 0`,
-      [userId],
-    );
-    const totalQuestsResult = await pool.query(
-      `SELECT SUM(completed_count) as total FROM daily_activity WHERE user_id = $1`,
-      [userId],
-    );
-    const cosmeticsCountResult = await pool.query(
-      `SELECT COUNT(*) as total FROM inventory WHERE user_id = $1`,
-      [userId],
-    );
+    const stats = statsResult.rows[0];
 
     res.json({
       user: {
         ...sanitizeUser(user),
         inventory: inventoryResult.rows.map((row) => row.item_id),
-        leaderboardRank,
-        totalPlayers: parseInt(totalPlayersResult.rows[0].total) || 0,
-        totalPulls: parseInt(totalPullsResult.rows[0].total) || 0,
-        totalQuestsCompleted: parseInt(totalQuestsResult.rows[0].total) || 0,
-        activeDays: parseInt(activityResult.rows[0].total) || 0,
-        cosmeticsCount: parseInt(cosmeticsCountResult.rows[0].total) || 0,
+        leaderboardRank: (parseInt(stats.leaderboard_rank, 10) || 0) + 1,
+        totalPlayers: parseInt(stats.total_players, 10) || 0,
+        totalPulls: parseInt(stats.total_pulls, 10) || 0,
+        totalQuestsCompleted: parseInt(stats.total_quests_completed, 10) || 0,
+        activeDays: parseInt(stats.active_days, 10) || 0,
+        cosmeticsCount: inventoryResult.rows.length,
       },
       habits: habitsResult.rows,
     });
