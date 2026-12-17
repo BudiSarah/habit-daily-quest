@@ -37,3 +37,6 @@ npm-debug.log*
 
 # test coverage
 coverage/
+
+# k6 account credentials
+k6-accounts.json

@@ -38,10 +38,12 @@ Gambit dirancang untuk meningkatkan produktivitas personal dengan menjembatani r
     SMTP_USER=
     SMTP_PASSWORD=
     PORT=5000
+    LOGIN_RATE_LIMIT_MAX=30
+    LOGIN_RATE_LIMIT_WINDOW_MS=900000
     REGISTER_RATE_LIMIT_MAX=3
     REGISTER_RATE_LIMIT_WINDOW_MS=3600000
     ```
-    `REGISTER_RATE_LIMIT_MAX` mengatur jumlah percobaan register per IP dan `REGISTER_RATE_LIMIT_WINDOW_MS` mengatur jendela waktunya dalam milidetik. Nilai defaultnya masing-masing `3` dan `3600000` (1 jam). Jangan commit `.env`.
+    `LOGIN_RATE_LIMIT_MAX` dan `LOGIN_RATE_LIMIT_WINDOW_MS` mengatur jumlah percobaan login dan jendela waktunya dalam milidetik. Nilai defaultnya masing-masing `30` dan `900000` (15 menit). `REGISTER_RATE_LIMIT_MAX` mengatur jumlah percobaan register per IP dan `REGISTER_RATE_LIMIT_WINDOW_MS` mengatur jendela waktunya. Nilai default register adalah `3` dan `3600000` (1 jam). Jangan commit `.env`.
 
     Variabel `JWT_ACCESS_SECRET`, `SESSION_SECRET`, dan kredensial database hanya digunakan backend dan tidak boleh diberi prefix `VITE_`. Untuk Azure PostgreSQL, pastikan SSL aktif (`sslmode=require`); jika verifikasi sertifikat memerlukan CA, isi `DATABASE_SSL_CA` dengan isi CA. Di development, `NODE_ENV` bukan `production` akan menonaktifkan verifikasi SSL untuk kemudahan lokal.
     Akun demo (`demo@gambit.local` / `Dem0Pass!23`) hanya dibuat oleh `npm run db:seed` saat `NODE_ENV !== "production"` untuk keperluan pengujian manual.

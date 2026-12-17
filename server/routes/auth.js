@@ -54,8 +54,14 @@ const LOCKOUT_MINUTES = (() => {
 })();
 
 const authLimiter = makeLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
+  windowMs: (() => {
+    const raw = Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS);
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : 15 * 60 * 1000;
+  })(),
+  max: (() => {
+    const raw = Number(process.env.LOGIN_RATE_LIMIT_MAX);
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : 30;
+  })(),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) =>

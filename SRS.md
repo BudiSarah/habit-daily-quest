@@ -253,7 +253,7 @@ Seluruh komunikasi client-server menggunakan protokol HTTPS (atau HTTP di lingku
      - `failed_login_count` bertambah 1.
      - Apabila `failed_login_count + 1 >= MAX_FAILED_LOGINS` (default `5`), sistem menyetel `locked_until = now + LOCKOUT_MINUTES` (default `15` menit), mereset `failed_login_count = 0`, dan mengembalikan `423 Locked`.
      - Jika belum mencapai batas, sistem menyimpan `failed_login_count` baru dan mengembalikan `400` generik.
-  6. Jika password benar, sistem mereset `failed_login_count = 0`, menghapus `locked_until = NULL`, memperbarui `last_login = CURRENT_DATE`, membuat sesi baru di `auth_sessions`, menetapkan cookie auth, dan mengembalikan `200 OK` beserta data `user` tersanitasi.
+  6. If the password is correct, the system resets `failed_login_count = 0`, removes `locked_until = NULL`, updates `last_login = CURRENT_DATE`, creates a new session in `auth_sessions`, sets the auth cookie, and returns `200 OK` along with sanitized `user` data.
   7. Dibatasi oleh `authLimiter` (maksimum 30 percobaan per 15 menit per IP).
 
 #### `FR-AUTH-04`: Verifikasi Sesi Aktif, Rotasi Token, dan Logout (`UC-03`)
@@ -685,6 +685,8 @@ Sesuai [.env.example](.env.example), [README.md](README.md), dan [server/routes/
 | `APP_ORIGIN` | Tidak | — | Origin frontend yang diizinkan untuk CSRF & link reset |
 | `REGISTER_RATE_LIMIT_MAX` | Tidak | `3` | Maksimal percobaan register per jendela waktu |
 | `REGISTER_RATE_LIMIT_WINDOW_MS` | Tidak | `3600000` | Jendela waktu rate limit register (1 jam) |
+| `LOGIN_RATE_LIMIT_MAX` | Tidak | `30` | Maksimal percobaan login per jendela waktu |
+| `LOGIN_RATE_LIMIT_WINDOW_MS` | Tidak | `900000` | Jendela waktu rate limit login (15 menit) |
 | `PORT` | Tidak | `5000` | Port HTTP server Express |
 | `DISABLE_RATE_LIMIT` | Tidak | `false` | Menonaktifkan rate limiter saat pengujian otomatis (`"true"`) |
 | `BCRYPT_ROUNDS` | Tidak | `12` | Cost factor hashing bcryptjs |
@@ -693,7 +695,7 @@ Sesuai [.env.example](.env.example), [README.md](README.md), dan [server/routes/
 
 | Limiter | Endpoint | Jendela Waktu | Batas Maksimum |
 |---|---|---|---|
-| `authLimiter` | `POST /api/auth/login` | 15 menit | 30 permintaan / IP |
+| `authLimiter` | `POST /api/auth/login` | `LOGIN_RATE_LIMIT_WINDOW_MS` (default 15 menit) | `LOGIN_RATE_LIMIT_MAX` / IP (default 30) |
 | `registerLimiter` | `POST /api/auth/register` | 1 jam (`REGISTER_RATE_LIMIT_WINDOW_MS`) | 3 permintaan / IP (`REGISTER_RATE_LIMIT_MAX`) |
 | `checkUsernameLimiter` | `GET /api/auth/check-username` | 5 menit | 30 permintaan / IP |
 | `forgotLimiter` | `POST /api/auth/forgot-password` | 15 menit | 20 permintaan / IP |
