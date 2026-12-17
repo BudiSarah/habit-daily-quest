@@ -3,10 +3,33 @@ const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const cookieParser = require("cookie-parser");
+const fs = require("fs");
+const path = require("path");
 const { sanitizeUser } = require("./auth/sanitize");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const CLIENT_DIST_DIR = path.resolve(__dirname, "../client/dist");
+const CLIENT_INDEX = path.join(CLIENT_DIST_DIR, "index.html");
+const SERVE_CLIENT = process.env.NODE_ENV === "production" && !process.env.VERCEL;
+
+app.use((req, res, next) => {
+  res.set({
+    "Content-Security-Policy":
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.vercel-insights.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  });
+  if (process.env.NODE_ENV === "production") {
+    res.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains; preload",
+    );
+  }
+  next();
+});
 
 // ==========================================
 // RATE LIMITING CONFIGURATION
@@ -306,6 +329,9 @@ const COSMETIC_POOL = [
 ];
 
 app.get("/", (req, res) => {
+  if (SERVE_CLIENT && fs.existsSync(CLIENT_INDEX)) {
+    return res.sendFile(CLIENT_INDEX);
+  }
   res.status(200).json({ message: "🚀 Backend is alive and running!" });
 });
 
@@ -364,42 +390,27 @@ app.get("/api/dashboard", authenticateUser, async (req, res) => {
       [userId],
     );
 
-    const leaderboardResult = await pool.query(
-      `SELECT COUNT(*) as rank FROM users WHERE level > $1 OR (level = $1 AND exp > $2)`,
-      [user.level, user.exp || 0],
+    const statsResult = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM users WHERE level > $1 OR (level = $1 AND exp > $2)) AS leaderboard_rank,
+         (SELECT COUNT(*) FROM users) AS total_players,
+         (SELECT COUNT(*) FROM gacha_history WHERE user_id = $3) AS total_pulls,
+         (SELECT COUNT(*) FROM daily_activity WHERE user_id = $3 AND completed_count > 0) AS active_days,
+         (SELECT COALESCE(SUM(completed_count), 0) FROM daily_activity WHERE user_id = $3) AS total_quests_completed`,
+      [user.level, user.exp || 0, userId],
     );
-    const leaderboardRank = (parseInt(leaderboardResult.rows[0].rank) || 0) + 1;
-
-    const totalPlayersResult = await pool.query(
-      "SELECT COUNT(*) as total FROM users",
-    );
-    const totalPullsResult = await pool.query(
-      `SELECT COUNT(*) as total FROM gacha_history WHERE user_id = $1`,
-      [userId],
-    );
-    const activityResult = await pool.query(
-      `SELECT COUNT(*) as total FROM daily_activity WHERE user_id = $1 AND completed_count > 0`,
-      [userId],
-    );
-    const totalQuestsResult = await pool.query(
-      `SELECT SUM(completed_count) as total FROM daily_activity WHERE user_id = $1`,
-      [userId],
-    );
-    const cosmeticsCountResult = await pool.query(
-      `SELECT COUNT(*) as total FROM inventory WHERE user_id = $1`,
-      [userId],
-    );
+    const stats = statsResult.rows[0];
 
     res.json({
       user: {
         ...sanitizeUser(user),
         inventory: inventoryResult.rows.map((row) => row.item_id),
-        leaderboardRank,
-        totalPlayers: parseInt(totalPlayersResult.rows[0].total) || 0,
-        totalPulls: parseInt(totalPullsResult.rows[0].total) || 0,
-        totalQuestsCompleted: parseInt(totalQuestsResult.rows[0].total) || 0,
-        activeDays: parseInt(activityResult.rows[0].total) || 0,
-        cosmeticsCount: parseInt(cosmeticsCountResult.rows[0].total) || 0,
+        leaderboardRank: (parseInt(stats.leaderboard_rank, 10) || 0) + 1,
+        totalPlayers: parseInt(stats.total_players, 10) || 0,
+        totalPulls: parseInt(stats.total_pulls, 10) || 0,
+        totalQuestsCompleted: parseInt(stats.total_quests_completed, 10) || 0,
+        activeDays: parseInt(stats.active_days, 10) || 0,
+        cosmeticsCount: inventoryResult.rows.length,
       },
       habits: habitsResult.rows,
     });
@@ -1362,6 +1373,17 @@ app.post("/api/shop/buy-shield", authenticateUser, async (req, res) => {
 // ==========================================
 // SERVER INITIALIZATION
 // ==========================================
+if (SERVE_CLIENT) {
+  app.use(express.static(CLIENT_DIST_DIR));
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (!fs.existsSync(CLIENT_INDEX)) return next();
+    res.sendFile(CLIENT_INDEX, (err) => {
+      if (err) next(err);
+    });
+  });
+}
+
 if (process.env.NODE_ENV !== "production" || !process.env.VERCEL) {
   const server = app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

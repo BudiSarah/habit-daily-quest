@@ -28,7 +28,7 @@ node_modules/
 
 # environment variables
 .env
-.env.vercel
+.env.vercel*
 env.vercel*
 .env.local
 .env.*.local
@@ -38,3 +38,6 @@ npm-debug.log*
 
 # test coverage
 coverage/
+
+# k6 account credentials
+k6-accounts.json

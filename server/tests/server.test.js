@@ -65,6 +65,43 @@ describe("Gambit API Unit Tests (Mocked DB & Cookie JWT Auth)", () => {
     expect(res.body).toEqual({ status: "disconnected" });
   });
 
+  test("GET /api/dashboard returns stats with a single aggregate query", async () => {
+    const today = new Date();
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ last_reset_date: today }] })
+      .mockResolvedValueOnce({
+        rows: [{ id: 1, username: "hero", level: 4, exp: 25, last_login: today }],
+      })
+      .mockResolvedValueOnce({ rows: [{ id: 2, name: "Read", is_completed: false }] })
+      .mockResolvedValueOnce({ rows: [{ item_id: "border_blue" }, { item_id: "font_sans" }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          leaderboard_rank: "6",
+          total_players: "20",
+          total_pulls: "12",
+          active_days: "5",
+          total_quests_completed: "18",
+        }],
+      });
+
+    const res = await request(app)
+      .get("/api/dashboard")
+      .set("Cookie", `gambit_access_token=${signAccessToken(1)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.user).toMatchObject({
+      leaderboardRank: 7,
+      totalPlayers: 20,
+      totalPulls: 12,
+      activeDays: 5,
+      totalQuestsCompleted: 18,
+      cosmeticsCount: 2,
+      inventory: ["border_blue", "font_sans"],
+    });
+    expect(res.body.habits).toEqual([{ id: 2, name: "Read", is_completed: false }]);
+    expect(mockQuery).toHaveBeenCalledTimes(5);
+  });
+
   // ---------- Auth: validation (no DB) ----------
   test("POST /api/auth/register 400 when password < 8 chars", async () => {
     const res = await request(app)

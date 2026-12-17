@@ -11,6 +11,9 @@
     "test:azure:16": "node azure-functional.cjs",
     "test:azure:7": "node azure-stages.cjs",
     "check:azure:accounts": "node check-accounts.cjs",
-    "test:azure:concurrent": "node azure-stages.cjs --concurrent"
+    "test:azure:concurrent": "node azure-stages.cjs --concurrent",
+    "test:real-users": "k6 run real-user-behavior.js",
+    "test:real-users:inspect": "k6 inspect real-user-behavior.js",
+    "test:create-accounts": "node create-k6-accounts.js"
   }
 }
